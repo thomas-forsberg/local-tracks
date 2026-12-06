@@ -121,6 +121,18 @@ class AutoRecordPolicy(
         return if (distanceFromHomeMeters <= ARRIVED_WITHIN_METERS) arrived() else tick(at)
     }
 
+    // The history from before leaving home until now, when watching starts. Decided once, at `now`:
+    // checking after each sample would start on a stretch of walking that the later samples show
+    // turned into driving (the walk to the car).
+    fun replay(history: List<MotionSample>, now: Instant): AutoRecordDecision {
+        if (state.phase != AutoRecordPhase.WATCHING) return AutoRecordDecision.None
+        for (sample in history) {
+            val decision = observe(sample)
+            if (decision != AutoRecordDecision.None) return decision
+        }
+        return tick(now)
+    }
+
     // Samples must arrive in time order; history from before leaving home may be included.
     fun motion(sample: MotionSample): AutoRecordDecision {
         if (state.phase == AutoRecordPhase.ARRIVING_HOME) {
@@ -132,11 +144,17 @@ class AutoRecordPolicy(
             return tick(sample.at)
         }
         if (state.phase != AutoRecordPhase.WATCHING) return AutoRecordDecision.None
+        val decision = observe(sample)
+        return if (decision != AutoRecordDecision.None) decision else tick(sample.at)
+    }
+
+    // While watching: follows how the user is moving; only driving after leaving decides anything.
+    private fun observe(sample: MotionSample): AutoRecordDecision {
         val category = sample.kind.category
         when {
             sample.kind == MotionKind.AUTOMOTIVE -> {
                 if (!isBeforeLeaving(sample.at)) return giveUpUntilHome()
-                run = null // drove before leaving, e.g. arriving home earlier
+                run = null // drove before leaving, e.g. arriving home earlier, or setting off by car
             }
             category != null -> {
                 val current = run
@@ -145,7 +163,7 @@ class AutoRecordPolicy(
             sample.kind == MotionKind.STATIONARY -> run = null
             // UNKNOWN: low confidence, keep whatever was going on.
         }
-        return tick(sample.at)
+        return AutoRecordDecision.None
     }
 
     // Called regularly while watching or arriving, since the classifier only reports changes.

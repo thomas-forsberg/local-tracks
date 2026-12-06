@@ -179,6 +179,18 @@ struct AutoRecordControllerTests {
         #expect(!keepAwake.isRunning)
     }
 
+    @Test func theWalkToTheCarDoesNotStartAHike() async {
+        let environment = await enabledEnvironment()
+        motion.history = [(.walking, .now.addingTimeInterval(-360)), (.walking, .now.addingTimeInterval(-177)), (.automotive, .now.addingTimeInterval(-70))]
+
+        home.send(.left(.now))
+
+        #expect(await eventually { keepAwake.isRunning })
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(environment.recording.state is RecordingStateIdle)
+        #expect(environment.autoRecord.phase == .watching)
+    }
+
     @Test func arrivingHomeStopsTheRecordingAndDeletesItIfShort() async {
         let environment = await enabledEnvironment()
         motion.history = [(.walking, .now.addingTimeInterval(-170))]

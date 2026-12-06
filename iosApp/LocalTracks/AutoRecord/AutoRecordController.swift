@@ -267,10 +267,7 @@ final class AutoRecordController {
                 guard let self else { return }
                 let history = await motion.history(from: historyStart, to: .now)
                 log?.add("Motion before: " + (history.isEmpty ? "none" : history.map(\.logText).joined(separator: ", ")))
-                for sample in history {
-                    apply(policy.motion(sample: sample))
-                }
-                apply(policy.tick(now: .from(.now)))
+                apply(policy.replay(history: history, now: .from(.now)))
                 for await sample in live {
                     log?.add("Motion: \(sample.logText)")
                     apply(policy.motion(sample: sample))
