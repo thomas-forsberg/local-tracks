@@ -83,6 +83,39 @@ class AutoRecordPolicyTest {
         assertEquals(StartWatching, policy.leftHome(at(7200)))
     }
 
+    // The readings when iOS reported leaving home 70 s after the car set off (5 Dec, 15:32).
+    @Test
+    fun replayingTheHistoryDecidesOnceSoTheWalkToTheCarDoesNotStartAHike() {
+        policy.leftHome(leftAt)
+        val history = listOf(
+            MotionSample(WALKING, at(-360)),
+            MotionSample(UNKNOWN, at(-312)),
+            MotionSample(WALKING, at(-177)),
+            MotionSample(UNKNOWN, at(-118)),
+            MotionSample(AUTOMOTIVE, at(-70)),
+        )
+
+        assertEquals(None, policy.replay(history, now = leftAt))
+        assertEquals(WATCHING, policy.state.phase)
+        assertEquals(StopWatching, sample(AUTOMOTIVE, 1))
+    }
+
+    @Test
+    fun replayingAWalkStartsAHikeFromWhenItBegan() {
+        policy.leftHome(leftAt)
+        val history = listOf(MotionSample(WALKING, at(-360)), MotionSample(UNKNOWN, at(-318)), MotionSample(WALKING, at(-275)))
+
+        assertEquals(StartRecording(Sport.HIKING, departedAt = at(-300)), policy.replay(history, now = leftAt))
+    }
+
+    @Test
+    fun replayingDrivingAfterLeavingGivesUp() {
+        policy.leftHome(leftAt)
+
+        assertEquals(StopWatching, policy.replay(listOf(MotionSample(WALKING, at(-200)), MotionSample(AUTOMOTIVE, at(10))), now = at(20)))
+        assertEquals(WAITING_FOR_HOME, policy.state.phase)
+    }
+
     @Test
     fun drivingBeforeLeavingHomeDoesNotBlock() {
         policy.leftHome(leftAt)
