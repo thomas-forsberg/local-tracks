@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import no.thomasforsberg.localtracks.db.LocalTracksDatabase
 import no.thomasforsberg.localtracks.db.Track_point
+import no.thomasforsberg.localtracks.db.Weather_reading
 import no.thomasforsberg.localtracks.recording.BarometerReading
 import no.thomasforsberg.localtracks.recording.LeadIn
 import no.thomasforsberg.localtracks.recording.RecordedPoint
@@ -15,6 +16,9 @@ import no.thomasforsberg.localtracks.track.TrackPoint
 import no.thomasforsberg.localtracks.track.activeKcalPerKg
 import no.thomasforsberg.localtracks.track.measure
 import no.thomasforsberg.localtracks.track.routePreview
+import no.thomasforsberg.localtracks.weather.ActivityWeather
+import no.thomasforsberg.localtracks.weather.WeatherMoment
+import no.thomasforsberg.localtracks.weather.WeatherReading
 import kotlin.coroutines.CoroutineContext
 import kotlin.native.HiddenFromObjC
 import kotlin.time.Duration
@@ -74,6 +78,7 @@ class ActivityRepository(
 
     private val activities get() = database.activityQueries
     private val trackPoints get() = database.trackPointQueries
+    private val weather get() = database.weatherQueries
 
     fun startActivity(sport: Sport, startedAt: Instant): Long = startActivity(sport, startedAt, autoStarted = false, leadIn = null)
 
@@ -161,9 +166,33 @@ class ActivityRepository(
     fun lastTrackPoint(activityId: Long): RecordedPoint? =
         trackPoints.lastForActivity(activityId).executeAsOneOrNull()?.toRecordedPoint()
 
+    fun weather(activityId: Long): ActivityWeather {
+        val readings = weather.forActivity(activityId).executeAsList().associate { row ->
+            row.moment to WeatherReading(row.forecast_time, row.temperature_celsius, row.wind_speed_mps, row.wind_gust_mps, row.wind_from_degrees)
+        }
+        return ActivityWeather(readings[WeatherMoment.START], readings[WeatherMoment.END])
+    }
+
+    // Ignored if the activity is gone, e.g. deleted as a car ride while the weather was on its way.
+    fun saveWeather(activityId: Long, moment: WeatherMoment, reading: WeatherReading) {
+        database.transaction {
+            if (activities.byId(activityId).executeAsOneOrNull() == null) return@transaction
+            weather.save(
+                Weather_reading(
+                    activityId, moment, reading.forecastTime, reading.temperatureCelsius,
+                    reading.windSpeedMetersPerSecond, reading.windGustMetersPerSecond, reading.windFromDegrees,
+                ),
+            )
+        }
+    }
+
+    // Finished at or after the given time.
+    fun finishedActivityIds(since: Instant): List<Long> = activities.finishedIdsSince(since).executeAsList()
+
     fun delete(activityId: Long) {
         database.transaction {
             trackPoints.deleteForActivity(activityId)
+            weather.deleteForActivity(activityId)
             activities.delete(activityId)
         }
         // Its route membership is tidied up by RouteLibrary.

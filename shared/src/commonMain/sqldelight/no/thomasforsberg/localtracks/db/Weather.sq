@@ -1,0 +1,24 @@
+import kotlin.time.Instant;
+import no.thomasforsberg.localtracks.weather.WeatherMoment;
+
+-- Weather from MET Norway at the start and end of an activity, when the user has turned it on.
+CREATE TABLE weather_reading (
+    activity_id INTEGER NOT NULL,
+    moment TEXT AS WeatherMoment NOT NULL,
+    -- The forecast hour the values are for.
+    forecast_time INTEGER AS Instant NOT NULL,
+    temperature_celsius REAL NOT NULL,
+    wind_speed_mps REAL NOT NULL,
+    wind_gust_mps REAL,
+    wind_from_degrees REAL NOT NULL,
+    PRIMARY KEY (activity_id, moment)
+) WITHOUT ROWID;
+
+save:
+INSERT OR REPLACE INTO weather_reading VALUES ?;
+
+forActivity:
+SELECT * FROM weather_reading WHERE activity_id = ?;
+
+deleteForActivity:
+DELETE FROM weather_reading WHERE activity_id = ?;

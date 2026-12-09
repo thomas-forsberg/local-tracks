@@ -64,6 +64,17 @@ struct ActivityDetailView: View {
                         .font(.footnote)
                         .foregroundStyle(Theme.inkSecondary)
                 }
+                if let weather = viewModel.weather, let temperature = WeatherFormat.temperature(weather), let wind = WeatherFormat.wind(weather) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 20) {
+                            Stat(title: "Temperature", value: temperature)
+                            Stat(title: "Wind", value: wind, detail: WeatherFormat.windDetail(weather))
+                        }
+                        Text("Weather data from MET Norway")
+                            .font(.caption)
+                            .foregroundStyle(Theme.inkSecondary)
+                    }
+                }
 
                 if let route = viewModel.route, let line = viewModel.routeSummaryLine, let library = viewModel.routeLibrary {
                     NavigationLink {
@@ -168,12 +179,20 @@ private struct Section<Content: View>: View {
 private struct Stat: View {
     let title: LocalizedStringKey
     let value: String
+    var detail: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             StatLabel(title)
             Text(value)
                 .font(.numbers(30))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            if let detail {
+                Text(detail)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.inkSecondary)
+            }
         }
         .accessibilityElement(children: .combine)
     }

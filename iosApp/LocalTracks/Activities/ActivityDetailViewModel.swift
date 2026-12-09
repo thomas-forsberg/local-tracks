@@ -11,6 +11,9 @@ final class ActivityDetailViewModel {
     // Charts, splits and max speed, computed in Kotlin from the same points. Nil until loaded.
     private(set) var analysis: ActivityAnalysis?
 
+    // Start and end weather; nil until loaded.
+    private(set) var weather: ActivityWeather?
+
     // The route this activity follows, if it's been walked before (or since).
     private(set) var route: RouteSummary?
 
@@ -54,6 +57,7 @@ final class ActivityDetailViewModel {
         let points = repository.trackPoints(activityId: activity.id)
         segments = Self.segments(from: points)
         analysis = ActivityAnalysisKt.analyze(points: points, sport: activity.sport, maxSamples: 300)
+        weather = repository.weather(activityId: activity.id)
     }
 
     // The stretch before GPS started, from where it began (home) to the first recorded point; drawn dashed.

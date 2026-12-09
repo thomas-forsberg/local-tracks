@@ -2,6 +2,8 @@ package no.thomasforsberg.localtracks.storage
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import no.thomasforsberg.localtracks.db.LocalTracksDatabase
+import no.thomasforsberg.localtracks.weather.WeatherMoment
+import no.thomasforsberg.localtracks.weather.WeatherReading
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -9,6 +11,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 // Migrates a database in the exact version-1 layout, as on devices that recorded before version 2.
 class MigrationTest {
@@ -116,5 +119,18 @@ class MigrationTest {
         migrateDatabase(driver, oldVersion = 11, newVersion = LocalTracksDatabase.Schema.version)
 
         assertEquals(false, ActivityRepository(createDatabase(driver)).activity(1)!!.suspectedCar)
+    }
+
+    @Test
+    fun version12AddsWeatherKeepingActivities() {
+        val driver = databaseAtVersion(12)
+        driver.execute(null, "INSERT INTO activity (id, sport, started_at, finished_at) VALUES (1, 'HIKING', 0, 60000)", 0)
+
+        migrateDatabase(driver, oldVersion = 12, newVersion = LocalTracksDatabase.Schema.version)
+
+        val repository = ActivityRepository(createDatabase(driver))
+        repository.saveWeather(1, WeatherMoment.START, WeatherReading(Instant.fromEpochMilliseconds(0), -2.5, 4.0, 9.0, 180.0))
+        assertEquals(-2.5, repository.weather(1).start?.temperatureCelsius)
+        assertTrue(repository.activity(1) != null)
     }
 }

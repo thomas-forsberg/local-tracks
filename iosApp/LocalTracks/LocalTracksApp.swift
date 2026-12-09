@@ -31,6 +31,7 @@ struct LocalTracksApp: App {
                 environment.recording.flush()
             case .active:
                 environment.liveActivity.appBecameActive()
+                environment.weather.appBecameActive()
             default:
                 break
             }

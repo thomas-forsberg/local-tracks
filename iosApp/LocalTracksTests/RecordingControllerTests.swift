@@ -155,6 +155,25 @@ struct RecordingControllerTests {
         #expect(controller.stopOutcome == .saved)
     }
 
+    @Test func reportsPointsAndTheSavedActivityByItsId() async throws {
+        let environment = makeEnvironment()
+        let controller = environment.recording
+        var pointsFor: [Int64] = []
+        var saved: [Int64] = []
+        controller.onActivityPoint = { id, _ in pointsFor.append(id) }
+        controller.onSaved = { saved.append($0) }
+        controller.start(.hiking)
+        let id = try #require(environment.repository.latestUnfinishedActivity()).id
+        location.send(fix(secondsFromNow: 1, latitude: 59.9))
+        location.send(fix(secondsFromNow: 2, latitude: 59.901))
+        #expect(await eventually { pointCount(controller) == 2 })
+
+        controller.stop()
+
+        #expect(pointsFor == [id, id])
+        #expect(saved == [id])
+    }
+
     @Test func stoppingWithoutHavingMovedDeletesTheActivityAndSaysSo() async throws {
         let environment = makeEnvironment()
         let controller = environment.recording

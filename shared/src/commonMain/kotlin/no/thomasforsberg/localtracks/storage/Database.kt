@@ -9,6 +9,7 @@ import no.thomasforsberg.localtracks.db.LocalTracksDatabase
 import no.thomasforsberg.localtracks.db.Map_region
 import no.thomasforsberg.localtracks.db.Route
 import no.thomasforsberg.localtracks.db.Track_point
+import no.thomasforsberg.localtracks.db.Weather_reading
 import no.thomasforsberg.localtracks.recording.elevationGainMeters
 import no.thomasforsberg.localtracks.track.measure
 import kotlin.time.Instant
@@ -34,6 +35,10 @@ fun createDatabase(driver: SqlDriver): LocalTracksDatabase = LocalTracksDatabase
         kindAdapter = EnumColumnAdapter(),
         created_atAdapter = InstantAdapter,
         completed_atAdapter = InstantAdapter,
+    ),
+    weather_readingAdapter = Weather_reading.Adapter(
+        momentAdapter = EnumColumnAdapter(),
+        forecast_timeAdapter = InstantAdapter,
     ),
 )
 

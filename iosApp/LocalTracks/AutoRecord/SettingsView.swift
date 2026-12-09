@@ -7,6 +7,7 @@ struct SettingsView: View {
     @Environment(\.openURL) private var openURL
     @State private var isEnabling = false
     @AppStorage(BodyWeight.key) private var weightKilograms = 0.0
+    @AppStorage(WeatherController.enabledKey) private var weatherEnabled = false
 
     var body: some View {
         NavigationStack {
@@ -70,6 +71,13 @@ struct SettingsView: View {
                     Text("You")
                 } footer: {
                     Text("Used to estimate the calories you burn. Stored only on this phone.")
+                }
+                Section {
+                    Toggle("Add weather to activities", isOn: $weatherEnabled)
+                } header: {
+                    Text("Weather")
+                } footer: {
+                    Text("Temperature and wind at the start and end of each activity, from MET Norway. They see your position rounded to about 1 km, never from inside your home circle, and your internet address. Weather data: MET Norway, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).")
                 }
                 Section {
                     // iOS keeps a language per app; the app follows the phone's language until it's changed there.
