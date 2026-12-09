@@ -6,7 +6,7 @@ import no.thomasforsberg.localtracks.recording.BarometerReading
 import no.thomasforsberg.localtracks.recording.RecordedPoint
 import no.thomasforsberg.localtracks.recording.Sport
 import no.thomasforsberg.localtracks.track.TrackPoint
-import no.thomasforsberg.localtracks.track.activeKcalPerKg
+import no.thomasforsberg.localtracks.track.activeEnergy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -71,13 +71,13 @@ class ActivityRepositoryTest {
             RecordedPoint(0, TrackPoint(59.9 + second * 1.25 / 111_195.08, 10.7, null, start + second.seconds, 5.0, 1.25))
         }
         repository.appendPoints(id, 0, walk, ActivityTotals(4.seconds, 5.0, walk.size))
-        assertNull(repository.activity(id)?.activeKcalPerKg, "not while recording")
+        assertNull(repository.activity(id)?.activeEnergy, "not while recording")
 
         repository.finishActivity(id, start + 4.seconds, ActivityTotals(4.seconds, 5.0, walk.size))
 
-        val expected = activeKcalPerKg(walk, Sport.HIKING, leadIn = null)
-        assertTrue(expected > 0)
-        assertEquals(expected, repository.activity(id)?.activeKcalPerKg)
+        val expected = activeEnergy(walk, Sport.HIKING, leadIn = null)
+        assertTrue(expected.kcalPerKg > 0)
+        assertEquals(expected, repository.activity(id)?.activeEnergy)
     }
 
     @Test

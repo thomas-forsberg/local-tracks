@@ -2,6 +2,7 @@ package no.thomasforsberg.localtracks.stats
 
 import no.thomasforsberg.localtracks.recording.Sport
 import no.thomasforsberg.localtracks.storage.ActivitySummary
+import no.thomasforsberg.localtracks.track.ActiveEnergy
 import kotlin.time.Instant
 
 data class SportTotals(
@@ -11,7 +12,7 @@ data class SportTotals(
     val movingTimeSeconds: Double,
     val elevationGainMeters: Double,
     // Activities without it count as 0.
-    val activeKcalPerKg: Double = 0.0,
+    val activeEnergy: ActiveEnergy = ActiveEnergy.ZERO,
 )
 
 enum class RecordKind { LONGEST_DISTANCE, LONGEST_MOVING_TIME, BIGGEST_CLIMB, FASTEST_AVERAGE_SPEED }
@@ -34,7 +35,7 @@ fun totalsSince(activities: List<ActivitySummary>, since: Instant?): List<SportT
                 distanceMeters = ofSport.sumOf { it.totals.distanceMeters },
                 movingTimeSeconds = ofSport.sumOf { it.totals.movingTimeSeconds },
                 elevationGainMeters = ofSport.sumOf { it.totals.elevationGainMeters },
-                activeKcalPerKg = ofSport.sumOf { it.activeKcalPerKg ?: 0.0 },
+                activeEnergy = ofSport.fold(ActiveEnergy.ZERO) { sum, activity -> sum + (activity.activeEnergy ?: ActiveEnergy.ZERO) },
             )
         }
         .sortedByDescending { it.distanceMeters }

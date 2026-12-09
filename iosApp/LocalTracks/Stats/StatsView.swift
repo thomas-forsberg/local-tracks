@@ -104,7 +104,7 @@ private struct TotalsRow: View {
                     Formatters.distance(meters: totals.distanceMeters),
                     Formatters.shortDuration(seconds: totals.movingTimeSeconds),
                     "↑ " + Formatters.elevation(meters: totals.elevationGainMeters),
-                    BodyWeight.kcal(perKg: totals.activeKcalPerKg, weightKilograms: weightKilograms).map { Formatters.calories(kcal: $0) },
+                    BodyWeight.kcal(totals.activeEnergy, weightKilograms: weightKilograms).map { Formatters.calories(kcal: $0) },
                 ].compactMap { $0 }.joined(separator: " · "))
                     .font(.numbers(20, relativeTo: .body))
             }

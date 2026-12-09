@@ -1,0 +1,3 @@
+-- Schema version 13 → 14: cycling energy from power, part of which doesn't scale with body weight.
+-- Filled in for saved activities by a data fix.
+ALTER TABLE activity ADD COLUMN active_kcal_fixed REAL;

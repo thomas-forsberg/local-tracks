@@ -27,7 +27,9 @@ CREATE TABLE activity (
     -- Active energy per kg of body weight; NULL until finished.
     active_kcal_per_kg REAL,
     -- Auto-recorded with some sign of driving: kept, and the user is asked.
-    suspected_car INTEGER AS Boolean NOT NULL DEFAULT 0
+    suspected_car INTEGER AS Boolean NOT NULL DEFAULT 0,
+    -- Active energy that doesn't scale with body weight (on a bike: the bike, and air resistance).
+    active_kcal_fixed REAL
 );
 
 CREATE INDEX activity_started_at ON activity (started_at);
@@ -55,7 +57,7 @@ setSport:
 UPDATE activity SET sport = :sport WHERE id = :id;
 
 updateEnergy:
-UPDATE activity SET active_kcal_per_kg = :activeKcalPerKg WHERE id = :id;
+UPDATE activity SET active_kcal_per_kg = :activeKcalPerKg, active_kcal_fixed = :activeKcalFixed WHERE id = :id;
 
 updateElevationGain:
 UPDATE activity SET elevation_gain_meters = :elevationGainMeters WHERE id = :id;

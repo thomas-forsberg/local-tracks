@@ -171,6 +171,16 @@
         }
       }
     },
+    "Add your weight in Settings to see calories and power.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Legg inn vekten din i Innstillinger for å se kalorier og effekt."
+          }
+        }
+      }
+    },
     "All time": {
       "localizations": {
         "nb": {
@@ -428,6 +438,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Høydeprofil"
+          }
+        }
+      }
+    },
+    "Est. avg power": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anslått snitteffekt"
           }
         }
       }
