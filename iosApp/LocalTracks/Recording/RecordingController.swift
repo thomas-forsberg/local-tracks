@@ -28,6 +28,10 @@ final class RecordingController {
     @ObservationIgnored var onUserStoppedAutomatic: ((Int64) -> Void)?
     // Every recorded GPS point, for auto-record's arrival at home.
     @ObservationIgnored var onPointRecorded: ((LocationFix) -> Void)?
+    // Every recorded GPS point with its activity id, for the weather.
+    @ObservationIgnored var onActivityPoint: ((Int64, LocationFix) -> Void)?
+    // Every recording that's kept, by its activity id.
+    @ObservationIgnored var onSaved: ((Int64) -> Void)?
     // Every change to the recording, e.g. for the lock-screen card.
     @ObservationIgnored var onStateChange: (() -> Void)?
 
@@ -105,11 +109,14 @@ final class RecordingController {
 
     // Deletes the recording if it covered no distance.
     func stop() {
-        let automaticId = recorder.isAutoStarted ? activityInProgressId : nil
+        let id = activityInProgressId
+        let wasAutomatic = recorder.isAutoStarted
         let result = recorder.stop()
         guard result != .notRecording else { return }
         ended(result == .kept ? .saved : .discardedNoDistance)
-        if result == .kept, let automaticId { onUserStoppedAutomatic?(automaticId) }
+        guard result == .kept, let id else { return }
+        onSaved?(id)
+        if wasAutomatic { onUserStoppedAutomatic?(id) }
     }
 
     // Auto-record found the recording to be a car ride: stops and deletes it.
@@ -125,8 +132,10 @@ final class RecordingController {
     // Auto-record's stop on arriving home; deletes the recording if it's too short to be an activity.
     @discardableResult
     func stopAutomatically() -> StopResult {
+        let id = activityInProgressId
         let result = recorder.stopAutomatically()
         if result != .notRecording { ended(result == .kept ? .saved : .discardedTooShort) }
+        if result == .kept, let id { onSaved?(id) }
         return result
     }
 
@@ -226,6 +235,7 @@ final class RecordingController {
                 refreshState()
                 appendToLiveSegments(fix)
                 onPointRecorded?(fix)
+                if let id = activityInProgressId { onActivityPoint?(id, fix) }
             }
         case .problem(let problem):
             locationProblem = problem

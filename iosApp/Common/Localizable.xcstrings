@@ -161,6 +161,16 @@
         }
       }
     },
+    "Add weather to activities": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Legg til vær på aktiviteter"
+          }
+        }
+      }
+    },
     "All time": {
       "localizations": {
         "nb": {
@@ -401,12 +411,119 @@
         }
       }
     },
+    "E": {
+      "comment": "Compass direction: east",
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ø"
+          }
+        }
+      }
+    },
+    "gusts %@ m/s": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vindkast %@ m/s"
+          }
+        }
+      }
+    },
+    "N": {
+      "comment": "Compass direction: north",
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "N"
+          }
+        }
+      }
+    },
+    "NE": {
+      "comment": "Compass direction: northeast",
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NØ"
+          }
+        }
+      }
+    },
     "Not saved: it was a car ride.": {
       "localizations": {
         "nb": {
           "stringUnit": {
             "state": "translated",
             "value": "Ikke lagret: det var en biltur."
+          }
+        }
+      }
+    },
+    "NW": {
+      "comment": "Compass direction: northwest",
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NV"
+          }
+        }
+      }
+    },
+    "S": {
+      "comment": "Compass direction: south",
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "S"
+          }
+        }
+      }
+    },
+    "SE": {
+      "comment": "Compass direction: southeast",
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SØ"
+          }
+        }
+      }
+    },
+    "SW": {
+      "comment": "Compass direction: southwest",
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SV"
+          }
+        }
+      }
+    },
+    "Temperature": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temperatur"
+          }
+        }
+      }
+    },
+    "Temperature and wind at the start and end of each activity, from MET Norway. They see your position rounded to about 1 km, never from inside your home circle, and your internet address. Weather data: MET Norway, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temperatur og vind ved start og slutt på hver aktivitet, fra Meteorologisk institutt. De ser posisjonen din avrundet til omtrent 1 km, aldri fra innenfor hjemmesirkelen, og internettadressen din. Værdata: Meteorologisk institutt, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)."
           }
         }
       }
@@ -531,6 +648,37 @@
         }
       }
     },
+    "W": {
+      "comment": "Compass direction: west",
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "V"
+          }
+        }
+      }
+    },
+    "Weather": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vær"
+          }
+        }
+      }
+    },
+    "Weather data from MET Norway": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Værdata fra Meteorologisk institutt"
+          }
+        }
+      }
+    },
     "Weight": {
       "localizations": {
         "nb": {
@@ -547,6 +695,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "kg"
+          }
+        }
+      }
+    },
+    "Wind": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vind"
           }
         }
       }

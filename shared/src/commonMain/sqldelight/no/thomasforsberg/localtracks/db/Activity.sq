@@ -90,3 +90,6 @@ UPDATE activity
 SET lead_in_latitude = (SELECT home_latitude FROM auto_record WHERE id = 1),
     lead_in_longitude = (SELECT home_longitude FROM auto_record WHERE id = 1)
 WHERE lead_in_ms IS NOT NULL AND lead_in_latitude IS NULL;
+
+finishedIdsSince:
+SELECT id FROM activity WHERE finished_at >= ?;

@@ -15,6 +15,7 @@ final class AppEnvironment {
     let autoRecord: AutoRecordController
     let autoRecordLog: AutoRecordLog
     let liveActivity: LiveActivityController
+    let weather: WeatherController
 
     init(
         databaseDirectory: URL,
@@ -26,7 +27,8 @@ final class AppEnvironment {
         // Defaults to a folder next to the database, for tests.
         mapsDirectory: URL? = nil,
         regionDownloader: ((MapRegionRepository, URL) -> RegionDownloading)? = nil,
-        autoRecordSensors: AutoRecordSensors? = nil
+        autoRecordSensors: AutoRecordSensors? = nil,
+        weatherSource: WeatherSource = MetWeather_iosKt.createIosWeatherSource()
     ) {
         let database = Database_iosKt.createIosDatabase(
             directoryPath: databaseDirectory.path(percentEncoded: false),
@@ -70,6 +72,11 @@ final class AppEnvironment {
         let liveActivity = LiveActivityController(recording: recording)
         self.liveActivity = liveActivity
         recording.onStateChange = { [weak liveActivity] in liveActivity?.recordingChanged() }
+        let autoRecord = autoRecord
+        let weather = WeatherController(recorder: WeatherRecorder(activities: repository, source: weatherSource)) { autoRecord.settings.home }
+        self.weather = weather
+        recording.onActivityPoint = { [weak weather] id, fix in weather?.pointRecorded(activityId: id, fix: fix) }
+        recording.onSaved = { [weak weather] id in weather?.saved(activityId: id) }
     }
 
     static func live() throws -> AppEnvironment {

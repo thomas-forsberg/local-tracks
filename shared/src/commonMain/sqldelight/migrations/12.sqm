@@ -1,0 +1,11 @@
+-- Schema version 12 → 13: weather at the start and end of activities.
+CREATE TABLE weather_reading (
+    activity_id INTEGER NOT NULL,
+    moment TEXT NOT NULL,
+    forecast_time INTEGER NOT NULL,
+    temperature_celsius REAL NOT NULL,
+    wind_speed_mps REAL NOT NULL,
+    wind_gust_mps REAL,
+    wind_from_degrees REAL NOT NULL,
+    PRIMARY KEY (activity_id, moment)
+) WITHOUT ROWID;
