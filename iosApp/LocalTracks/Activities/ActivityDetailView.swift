@@ -66,7 +66,8 @@ struct ActivityDetailView: View {
                 }
                 if let weather = viewModel.weather, let temperature = WeatherFormat.temperature(weather), let wind = WeatherFormat.wind(weather) {
                     VStack(alignment: .leading, spacing: 8) {
-                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 20) {
+                        // Top-aligned: the wind's detail line makes its cell taller.
+                        LazyVGrid(columns: [GridItem(.flexible(), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)], alignment: .leading, spacing: 20) {
                             Stat(title: "Temperature", value: temperature)
                             Stat(title: "Wind", value: wind, detail: WeatherFormat.windDetail(weather))
                         }

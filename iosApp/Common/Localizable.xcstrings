@@ -422,6 +422,16 @@
         }
       }
     },
+    "Elevation": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Høydeprofil"
+          }
+        }
+      }
+    },
     "gusts %@ m/s": {
       "localizations": {
         "nb": {
