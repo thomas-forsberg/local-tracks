@@ -107,8 +107,8 @@ class MigrationTest {
 
         val repository = ActivityRepository(createDatabase(driver))
         // 75 m/min walking: 7.5 ml/kg/min for a minute.
-        assertEquals(0.0375, repository.activity(1)!!.activeKcalPerKg!!, absoluteTolerance = 0.002)
-        assertEquals(null, repository.activity(2)!!.activeKcalPerKg, "still recording")
+        assertEquals(0.0375, repository.activity(1)!!.activeEnergy!!.kcalPerKg, absoluteTolerance = 0.002)
+        assertEquals(null, repository.activity(2)!!.activeEnergy, "still recording")
     }
 
     @Test
@@ -132,5 +132,22 @@ class MigrationTest {
         repository.saveWeather(1, WeatherMoment.START, WeatherReading(Instant.fromEpochMilliseconds(0), -2.5, 4.0, 9.0, 180.0))
         assertEquals(-2.5, repository.weather(1).start?.temperatureCelsius)
         assertTrue(repository.activity(1) != null)
+    }
+
+    @Test
+    fun version13WorksOutRidesFromPower() {
+        val driver = databaseAtVersion(13)
+        driver.execute(null, "INSERT INTO activity (id, sport, started_at, finished_at, active_kcal_per_kg) VALUES (1, 'CYCLING', 0, 60000, 9.9)", 0)
+        // 25 km/h north for a minute.
+        (0..60).forEach { second ->
+            driver.execute(null, "INSERT INTO track_point (activity_id, seq, segment, time, latitude, longitude, speed_mps) VALUES (1, $second, 0, ${second * 1000}, ${59.9 + second * 6.944 / 111_195.08}, 10.7, 6.944)", 0)
+        }
+
+        migrateDatabase(driver, oldVersion = 13, newVersion = LocalTracksDatabase.Schema.version)
+
+        val energy = ActivityRepository(createDatabase(driver)).activity(1)!!.activeEnergy!!
+        // About 117 W at the wheel: 7.2 kcal for an 80 kg rider.
+        assertEquals(7.2, energy.kcal(80.0), absoluteTolerance = 0.2)
+        assertTrue(energy.fixedKcal > 0)
     }
 }

@@ -23,9 +23,23 @@ struct FormattingTests {
     }
 
     @Test func caloriesNeedTheWeightAndTheActivitysEnergy() {
-        #expect(BodyWeight.kcal(perKg: 2.5, weightKilograms: 80) == 200)
-        #expect(BodyWeight.kcal(perKg: 2.5, weightKilograms: 0) == nil)
-        #expect(BodyWeight.kcal(perKg: nil, weightKilograms: 80) == nil)
+        let energy = ActiveEnergy(kcalPerKg: 2.5, fixedKcal: 10)
+        #expect(BodyWeight.kcal(energy, weightKilograms: 80) == 210)
+        #expect(BodyWeight.kcal(energy, weightKilograms: 0) == nil)
+        #expect(BodyWeight.kcal(nil, weightKilograms: 80) == nil)
+    }
+
+    @Test func averagePowerIsForRidesWithAWeight() {
+        // 25 km/h on the flat for an hour.
+        let energy = EnergyKt.pieceEnergy(sport: .cycling, meters: 25_000, seconds: 3600, climbMeters: 0)
+        let totals = ActivityTotals.companion.ofSeconds(activeTimeSeconds: 3600, distanceMeters: 25_000, pointCount: 2, elevationGainMeters: 0, movingTimeSeconds: 3600, stepCount: nil)
+        let ride = ActivitySummary(id: 1, sport: .cycling, startedAt: .from(.now), finishedAt: .from(.now), totals: totals, autoStarted: false, leadIn: nil, activeEnergy: energy, suspectedCar: false)
+
+        #expect(BodyWeight.averageWatts(ride, weightKilograms: 80) == 121)
+        #expect(BodyWeight.averageWatts(ride, weightKilograms: 0) == nil)
+        let hike = ActivitySummary(id: 2, sport: .hiking, startedAt: .from(.now), finishedAt: .from(.now), totals: totals, autoStarted: false, leadIn: nil, activeEnergy: energy, suspectedCar: false)
+        #expect(BodyWeight.averageWatts(hike, weightKilograms: 80) == nil)
+        #expect(Formatters.watts(121) == "121 W")
     }
 
     @Test func paceIsMinutesPerKilometre() {

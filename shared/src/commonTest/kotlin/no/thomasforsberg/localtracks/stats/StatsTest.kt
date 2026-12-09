@@ -3,6 +3,7 @@ package no.thomasforsberg.localtracks.stats
 import no.thomasforsberg.localtracks.recording.Sport
 import no.thomasforsberg.localtracks.storage.ActivitySummary
 import no.thomasforsberg.localtracks.storage.ActivityTotals
+import no.thomasforsberg.localtracks.track.ActiveEnergy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -46,12 +47,12 @@ class StatsTest {
     @Test
     fun totalsAddUpActiveEnergyCountingMissingAsNothing() {
         val activities = listOf(
-            activity(Sport.HIKING, daysAgo = 1, km = 5.0, minutes = 60).copy(activeKcalPerKg = 2.5),
-            activity(Sport.HIKING, daysAgo = 2, km = 3.0, minutes = 40).copy(activeKcalPerKg = 1.5),
+            activity(Sport.HIKING, daysAgo = 1, km = 5.0, minutes = 60).copy(activeEnergy = ActiveEnergy(2.5, 10.0)),
+            activity(Sport.HIKING, daysAgo = 2, km = 3.0, minutes = 40).copy(activeEnergy = ActiveEnergy(1.5, 0.0)),
             activity(Sport.HIKING, daysAgo = 3, km = 2.0, minutes = 30),
         )
 
-        assertEquals(4.0, totalsSince(activities, since = null).single().activeKcalPerKg)
+        assertEquals(ActiveEnergy(4.0, 10.0), totalsSince(activities, since = null).single().activeEnergy)
     }
 
     @Test
