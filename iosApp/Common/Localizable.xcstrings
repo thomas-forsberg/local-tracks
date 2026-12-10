@@ -442,22 +442,22 @@
         }
       }
     },
+    "End": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slutt"
+          }
+        }
+      }
+    },
     "Est. avg power": {
       "localizations": {
         "nb": {
           "stringUnit": {
             "state": "translated",
             "value": "Anslått snitteffekt"
-          }
-        }
-      }
-    },
-    "gusts %@ m/s": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "vindkast %@ m/s"
           }
         }
       }
@@ -735,6 +735,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vind"
+          }
+        }
+      }
+    },
+    "Wind (gusts)": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vind (kast)"
           }
         }
       }

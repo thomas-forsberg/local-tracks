@@ -73,24 +73,15 @@ struct FormattingTests {
         WeatherReading(forecastTime: .from(.now), temperatureCelsius: celsius, windSpeedMetersPerSecond: wind, windGustMetersPerSecond: gust.map(KotlinDouble.init(value:)), windFromDegrees: degrees)
     }
 
-    @Test func weatherShowsStartAndEndWhenTheyDiffer() {
-        let weather = ActivityWeather(start: reading(3.6, wind: 2.8, gust: 6.2, from: 220), end: reading(7.1, wind: 5.4, gust: 9, from: 265))
-
-        #expect(WeatherFormat.temperature(weather, locale: english) == "4 → 7 °C")
-        #expect(WeatherFormat.wind(weather, locale: english) == "3 → 5 m/s")
-        #expect(WeatherFormat.windDetail(weather, locale: english) == "SW → W, gusts 6 → 9 m/s")
+    @Test func weatherShowsEachReadingWithGustsInParentheses() {
+        #expect(WeatherFormat.temperature(reading(-2.9, wind: 2.4, gust: 4.4, from: 289), locale: english) == "-3 °C")
+        #expect(WeatherFormat.wind(reading(-2.9, wind: 2.4, gust: 4.4, from: 289), locale: english) == "2 (4) m/s W")
+        #expect(WeatherFormat.wind(reading(7.1, wind: 5.4, gust: nil, from: 220), locale: english) == "5 m/s SW")
     }
 
-    @Test func weatherShowsOneValueWhenTheyRoundTheSameOrOnlyOneWasFetched() {
-        let same = ActivityWeather(start: reading(-0.4, wind: 3.2, gust: nil, from: 10), end: reading(0.3, wind: 2.9, gust: nil, from: 350))
-        #expect(WeatherFormat.temperature(same, locale: english) == "0 °C")
-        #expect(WeatherFormat.wind(same, locale: english) == "3 m/s")
-        #expect(WeatherFormat.windDetail(same, locale: english) == "N")
-
-        let endOnly = ActivityWeather(start: nil, end: reading(-12.2, wind: 1, gust: 4, from: 135))
-        #expect(WeatherFormat.temperature(endOnly, locale: english) == "-12 °C")
-        #expect(WeatherFormat.windDetail(endOnly, locale: english) == "SE, gusts 4 m/s")
-        #expect(WeatherFormat.temperature(ActivityWeather(start: nil, end: nil)) == nil)
+    @Test func missingWeatherReadingsShowADash() {
+        #expect(WeatherFormat.temperature(nil) == "–")
+        #expect(WeatherFormat.wind(nil) == "–")
     }
 
     @Test func markersOverlapWhenCloserThanOneMarkerOnScreen() {

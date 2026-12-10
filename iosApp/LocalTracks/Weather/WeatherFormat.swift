@@ -1,24 +1,19 @@
 import Foundation
 import Shared
 
-// Start and end as "4 → 7 °C"; one value when they're the same once rounded, or only one was fetched.
+// One reading per column, start and end of the activity; "–" where it wasn't fetched.
 enum WeatherFormat {
-    static func temperature(_ weather: ActivityWeather, locale: Locale = .current) -> String? {
-        range(weather.start?.temperatureCelsius, weather.end?.temperatureCelsius, locale: locale).map { "\($0) °C" }
+    static func temperature(_ reading: WeatherReading?, locale: Locale = .current) -> String {
+        guard let reading else { return "–" }
+        return "\(whole(reading.temperatureCelsius, locale: locale)) °C"
     }
 
-    static func wind(_ weather: ActivityWeather, locale: Locale = .current) -> String? {
-        range(weather.start?.windSpeedMetersPerSecond, weather.end?.windSpeedMetersPerSecond, locale: locale).map { "\($0) m/s" }
-    }
-
-    // "SW → W, gusts 6 → 9 m/s".
-    static func windDetail(_ weather: ActivityWeather, locale: Locale = .current) -> String? {
-        let directions = [weather.start, weather.end].compactMap { $0.map { compass($0.windFromDegrees) } }
-        let direction = Set(directions).count > 1 ? directions.joined(separator: " → ") : directions.first
-        let gusts = range(weather.start?.windGustMetersPerSecond?.doubleValue, weather.end?.windGustMetersPerSecond?.doubleValue, locale: locale)
-            .map { String(localized: "gusts \($0) m/s") }
-        let parts = [direction, gusts].compactMap(\.self)
-        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+    // "2 (4) m/s SW": average wind, gusts in parentheses, and where it blows from.
+    static func wind(_ reading: WeatherReading?, locale: Locale = .current) -> String {
+        guard let reading else { return "–" }
+        let speed = whole(reading.windSpeedMetersPerSecond, locale: locale)
+        let gust = reading.windGustMetersPerSecond.map { " (\(whole($0.doubleValue, locale: locale)))" } ?? ""
+        return "\(speed)\(gust) m/s \(compass(reading.windFromDegrees))"
     }
 
     // Where the wind blows from, to the nearest of eight directions.
@@ -37,11 +32,7 @@ enum WeatherFormat {
         return names[(index + 8) % 8]
     }
 
-    private static func range(_ start: Double?, _ end: Double?, locale: Locale) -> String? {
-        let values = [start, end].compactMap { $0.map { Int($0.rounded()) } }
-        guard let first = values.first else { return nil }
-        let number = { (value: Int) in value.formatted(.number.locale(locale)) }
-        if let last = values.last, last != first { return "\(number(first)) → \(number(last))" }
-        return number(first)
+    private static func whole(_ value: Double, locale: Locale) -> String {
+        Int(value.rounded()).formatted(.number.locale(locale))
     }
 }
