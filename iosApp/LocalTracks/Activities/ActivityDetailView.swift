@@ -67,12 +67,16 @@ struct ActivityDetailView: View {
                         .font(.footnote)
                         .foregroundStyle(Theme.inkSecondary)
                 }
-                if let weather = viewModel.weather, let temperature = WeatherFormat.temperature(weather), let wind = WeatherFormat.wind(weather) {
+                if let weather = viewModel.weather, weather.start != nil || weather.end != nil {
                     VStack(alignment: .leading, spacing: 8) {
-                        // Top-aligned: the wind's detail line makes its cell taller.
-                        LazyVGrid(columns: [GridItem(.flexible(), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)], alignment: .leading, spacing: 20) {
-                            Stat(title: "Temperature", value: temperature)
-                            Stat(title: "Wind", value: wind, detail: WeatherFormat.windDetail(weather))
+                        Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
+                            GridRow {
+                                Text(verbatim: "")
+                                StatLabel("Start")
+                                StatLabel("End")
+                            }
+                            WeatherRow(title: "Temperature", start: WeatherFormat.temperature(weather.start), end: WeatherFormat.temperature(weather.end))
+                            WeatherRow(title: "Wind (gusts)", start: WeatherFormat.wind(weather.start), end: WeatherFormat.wind(weather.end))
                         }
                         Text("Weather data from MET Norway")
                             .font(.caption)
@@ -183,7 +187,6 @@ private struct Section<Content: View>: View {
 private struct Stat: View {
     let title: LocalizedStringKey
     let value: String
-    var detail: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -192,11 +195,21 @@ private struct Stat: View {
                 .font(.numbers(30))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-            if let detail {
-                Text(detail)
-                    .font(.footnote)
-                    .foregroundStyle(Theme.inkSecondary)
-            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct WeatherRow: View {
+    let title: LocalizedStringKey
+    let start: String
+    let end: String
+
+    var body: some View {
+        GridRow {
+            StatLabel(title)
+            Text(start).font(.numbers(22, relativeTo: .title3))
+            Text(end).font(.numbers(22, relativeTo: .title3))
         }
         .accessibilityElement(children: .combine)
     }
