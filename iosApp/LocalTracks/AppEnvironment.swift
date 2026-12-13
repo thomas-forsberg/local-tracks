@@ -16,6 +16,7 @@ final class AppEnvironment {
     let autoRecordLog: AutoRecordLog
     let liveActivity: LiveActivityController
     let weather: WeatherController
+    let trails: TrailController
 
     init(
         databaseDirectory: URL,
@@ -28,7 +29,8 @@ final class AppEnvironment {
         mapsDirectory: URL? = nil,
         regionDownloader: ((MapRegionRepository, URL) -> RegionDownloading)? = nil,
         autoRecordSensors: AutoRecordSensors? = nil,
-        weatherSource: WeatherSource = MetWeather_iosKt.createIosWeatherSource()
+        weatherSource: WeatherSource = MetWeather_iosKt.createIosWeatherSource(),
+        trailSource: TrailSource = OverpassTrails_iosKt.createIosTrailSource()
     ) {
         let database = Database_iosKt.createIosDatabase(
             directoryPath: databaseDirectory.path(percentEncoded: false),
@@ -53,6 +55,13 @@ final class AppEnvironment {
             directory: mapsDirectory,
             downloader: regionDownloader?(mapRegions, mapsDirectory) ?? KartverketRegionDownloader(repository: mapRegions, directory: mapsDirectory)
         )
+        let trails = TrailController(
+            library: TrailLibrary(database: database, activities: repository, source: trailSource),
+            regions: mapRegions,
+            maps: maps
+        )
+        self.trails = trails
+        maps.onAreasChanged = { [weak trails] in trails?.sync() }
         let autoRecordLog = AutoRecordLog(file: databaseDirectory.appending(path: "auto-record-log.txt"))
         self.autoRecordLog = autoRecordLog
         let sensors = autoRecordSensors ?? .live(log: autoRecordLog)
@@ -76,7 +85,10 @@ final class AppEnvironment {
         let weather = WeatherController(recorder: WeatherRecorder(activities: repository, source: weatherSource)) { autoRecord.settings.home }
         self.weather = weather
         recording.onActivityPoint = { [weak weather] id, fix in weather?.pointRecorded(activityId: id, fix: fix) }
-        recording.onSaved = { [weak weather] id in weather?.saved(activityId: id) }
+        recording.onSaved = { [weak weather, weak trails] id in
+            weather?.saved(activityId: id)
+            trails?.activitySaved()
+        }
     }
 
     static func live() throws -> AppEnvironment {

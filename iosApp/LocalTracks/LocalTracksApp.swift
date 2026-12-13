@@ -32,6 +32,8 @@ struct LocalTracksApp: App {
             case .active:
                 environment.liveActivity.appBecameActive()
                 environment.weather.appBecameActive()
+                // Trails for new areas, or a month old.
+                environment.trails.sync()
             default:
                 break
             }

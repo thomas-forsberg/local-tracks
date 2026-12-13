@@ -34,6 +34,8 @@ final class MapLibrary {
     @ObservationIgnored private let repository: MapRegionRepository
     @ObservationIgnored private let downloader: RegionDownloading
     @ObservationIgnored private var tasks: [Int64: Task<Void, Never>] = [:]
+    // After an area is added or deleted (trails follow the map areas).
+    @ObservationIgnored var onAreasChanged: () -> Void = {}
 
     init(repository: MapRegionRepository, directory: URL, downloader: RegionDownloading) {
         self.repository = repository
@@ -77,6 +79,7 @@ final class MapLibrary {
         let region = repository.create(kind: .area, name: name, spec: spec, createdAt: .from(.now))
         refresh()
         start(region)
+        onAreasChanged()
         return region
     }
 
@@ -119,6 +122,7 @@ final class MapLibrary {
         try? FileManager.default.removeItem(at: fileURL(for: region))
         failures[region.id] = nil
         refresh()
+        onAreasChanged()
     }
 
     func rename(_ region: MapRegion, to name: String) {
