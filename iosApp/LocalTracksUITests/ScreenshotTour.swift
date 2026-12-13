@@ -103,11 +103,25 @@ final class ScreenshotTour: XCTestCase {
         app.buttons["Cancel"].tap()
     }
 
+    // Made-up trails around the sample hike.
+    @MainActor
+    func testDiscover() {
+        let app = launch("-demoData")
+        app.tabBars.buttons["Discover"].tap()
+        XCTAssert(app.staticTexts["Skjærsjøstien"].waitForExistence(timeout: 20))
+        sleep(3) // let the map draw
+        snapshot("10b-discover")
+        app.staticTexts["Skjærsjøstien"].tap()
+        XCTAssert(app.navigationBars["Skjærsjøstien"].waitForExistence(timeout: 5))
+        sleep(3)
+        snapshot("10c-trail")
+    }
+
     // The same screens in dark mode, the Night trail palette.
     @MainActor
     func testDarkMode() {
         let app = XCUIApplication()
-        app.launchArguments = ["-demoData", "-darkMode"]
+        app.launchArguments = ["-demoData", "-darkMode"] + Self.english
         app.launch()
         XCTAssert(app.buttons["Start"].waitForExistence(timeout: 30))
         app.buttons["Hiking"].tap()
@@ -144,10 +158,13 @@ final class ScreenshotTour: XCTestCase {
     @MainActor
     private func launch(_ argument: String) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = [argument]
+        app.launchArguments = [argument] + Self.english
         app.launch()
         return app
     }
+
+    // The steps find buttons by their English titles, whatever the simulator's language.
+    private static let english = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
 
     @MainActor
     private func snapshot(_ name: String) {

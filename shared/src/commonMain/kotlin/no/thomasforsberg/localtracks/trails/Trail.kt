@@ -93,3 +93,10 @@ class PieceSet(val count: Int, val bytes: ByteArray = ByteArray((count + 7) / 8)
 
     fun copy(): PieceSet = PieceSet(count, bytes.copyOf())
 }
+
+// Always the same trails, wherever asked: for demo mode and tests.
+class FixedTrailSource(private val ways: List<OsmWay>) : TrailSource {
+    override val attribution = "© OpenStreetMap contributors"
+
+    override suspend fun ways(bounds: BoundingBox): List<OsmWay> = ways
+}

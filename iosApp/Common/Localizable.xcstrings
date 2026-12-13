@@ -1,6 +1,26 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ away": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ unna"
+          }
+        }
+      }
+    },
+    "%@ explored": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ utforsket"
+          }
+        }
+      }
+    },
     "%@ faster": {
       "localizations": {
         "nb": {
@@ -27,6 +47,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ runde"
+          }
+        }
+      }
+    },
+    "%@ of %@": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ av %2$@"
           }
         }
       }
@@ -191,12 +221,32 @@
         }
       }
     },
+    "All trails": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle stier"
+          }
+        }
+      }
+    },
     "Anticlockwise": {
       "localizations": {
         "nb": {
           "stringUnit": {
             "state": "translated",
             "value": "Mot klokka"
+          }
+        }
+      }
+    },
+    "Any difficulty": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle vanskelighetsgrader"
           }
         }
       }
@@ -291,6 +341,26 @@
         }
       }
     },
+    "Boardwalk": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klopper"
+          }
+        }
+      }
+    },
+    "Bridleway": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridesti"
+          }
+        }
+      }
+    },
     "Can't open storage": {
       "localizations": {
         "nb": {
@@ -361,6 +431,16 @@
         }
       }
     },
+    "Couldn't get trails from OpenStreetMap. Check the connection and try again.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fikk ikke hentet stier fra OpenStreetMap. Sjekk tilkoblingen og prøv igjen."
+          }
+        }
+      }
+    },
     "Cycling": {
       "localizations": {
         "nb": {
@@ -391,6 +471,26 @@
         }
       }
     },
+    "Dirt": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jord"
+          }
+        }
+      }
+    },
+    "Discover": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oppdag"
+          }
+        }
+      }
+    },
     "Distance": {
       "localizations": {
         "nb": {
@@ -417,6 +517,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Last ned"
+          }
+        }
+      }
+    },
+    "Download a map area in the Maps tab, and its trails show up here.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last ned et kartområde i Kart-fanen, så dukker stiene der opp her."
           }
         }
       }
@@ -462,6 +572,156 @@
         }
       }
     },
+    "Explored": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utforsket"
+          }
+        }
+      }
+    },
+    "Filter": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter"
+          }
+        }
+      }
+    },
+    "Footway": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gangvei"
+          }
+        }
+      }
+    },
+    "For bikes": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For sykkel"
+          }
+        }
+      }
+    },
+    "Forest road": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skogsbilvei"
+          }
+        }
+      }
+    },
+    "Forest roads": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skogsbilveier"
+          }
+        }
+      }
+    },
+    "From you": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fra deg"
+          }
+        }
+      }
+    },
+    "Getting trails from OpenStreetMap…": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Henter stier fra OpenStreetMap …"
+          }
+        }
+      }
+    },
+    "Go to Maps": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gå til Kart"
+          }
+        }
+      }
+    },
+    "Grass": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gress"
+          }
+        }
+      }
+    },
+    "Gravel": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grus"
+          }
+        }
+      }
+    },
+    "Hardest": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vanskeligst"
+          }
+        }
+      }
+    },
+    "Hiking difficulty": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turgradering"
+          }
+        }
+      }
+    },
+    "Length": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lengde"
+          }
+        }
+      }
+    },
+    "MTB difficulty": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MTB-gradering"
+          }
+        }
+      }
+    },
     "N": {
       "comment": "Compass direction: north",
       "localizations": {
@@ -480,6 +740,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "NØ"
+          }
+        }
+      }
+    },
+    "No map areas yet": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen kartområder ennå"
+          }
+        }
+      }
+    },
+    "No trails downloaded yet": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen stier lastet ned ennå"
+          }
+        }
+      }
+    },
+    "No trails here yet.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen stier her ennå."
+          }
+        }
+      }
+    },
+    "Not explored": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ikke utforsket"
           }
         }
       }
@@ -505,6 +805,36 @@
         }
       }
     },
+    "Path": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sti"
+          }
+        }
+      }
+    },
+    "Paved": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asfalt"
+          }
+        }
+      }
+    },
+    "Rock": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Berg"
+          }
+        }
+      }
+    },
     "S": {
       "comment": "Compass direction: south",
       "localizations": {
@@ -516,6 +846,16 @@
         }
       }
     },
+    "Sand": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sand"
+          }
+        }
+      }
+    },
     "SE": {
       "comment": "Compass direction: southeast",
       "localizations": {
@@ -523,6 +863,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "SØ"
+          }
+        }
+      }
+    },
+    "Surface": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Underlag"
           }
         }
       }
@@ -674,6 +1024,96 @@
           "stringUnit": {
             "state": "translated",
             "value": "Legg inn vekten din i Innstillinger for å se kalorier."
+          }
+        }
+      }
+    },
+    "Trail data from OpenStreetMap. Which parts you've covered is worked out on your phone, from your own activities.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stidata fra OpenStreetMap. Hvilke deler du har vært på, regnes ut på telefonen fra dine egne aktiviteter."
+          }
+        }
+      }
+    },
+    "Trails": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stier"
+          }
+        }
+      }
+    },
+    "Try again": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prøv igjen"
+          }
+        }
+      }
+    },
+    "Type": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type"
+          }
+        }
+      }
+    },
+    "Unexplored near you": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uutforsket i nærheten"
+          }
+        }
+      }
+    },
+    "Unexplored trails": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uutforskede stier"
+          }
+        }
+      }
+    },
+    "Up to S1": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opptil S1"
+          }
+        }
+      }
+    },
+    "Up to S2": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opptil S2"
+          }
+        }
+      }
+    },
+    "Up to S3": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opptil S3"
           }
         }
       }
@@ -1765,6 +2205,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "samme tid"
+          }
+        }
+      }
+    },
+    "You've explored every trail here.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du har utforsket alle stiene her."
           }
         }
       }

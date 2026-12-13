@@ -30,7 +30,8 @@ enum DemoMode {
             locationSource: DemoLocationSource(),
             barometerSource: DemoBarometerSource(),
             pedometerSource: DemoPedometerSource(),
-            regionDownloader: { DemoRegionDownloader(repository: $0, directory: $1) }
+            regionDownloader: { DemoRegionDownloader(repository: $0, directory: $1) },
+            trailSource: FixedTrailSource(ways: self == .sampleActivities ? DemoData.trails() : [])
         )
         if self == .sampleActivities {
             DemoData.seed(environment.repository)
@@ -79,6 +80,39 @@ enum DemoData {
             repository.appendPoints(activityId: id, firstSeq: 0, points: points, totals: totals)
             repository.finishActivity(activityId: id, finishedAt: .from(startedAt.addingTimeInterval(sample.minutes * 60)), totals: totals)
         }
+    }
+
+    // Made-up trails around the sample hike: the loop it went round (explored), and paths leading off it.
+    static func trails() -> [OsmWay] {
+        let hike = samples[0]
+        let center = (latitude: hike.latitude, longitude: hike.longitude)
+        let radius = hike.kilometers * 1000 / (2 * .pi)
+        let metersPerDegreeLongitude = 111_195.0 * cos(center.latitude * .pi / 180)
+        func point(angle: Double, distance: Double) -> GeoPoint {
+            GeoPoint(latitude: center.latitude + distance * sin(angle) / 111_195, longitude: center.longitude + distance * cos(angle) / metersPerDegreeLongitude)
+        }
+        // The loop's nodes are 1000…1035; paths off it start at one of them.
+        let loop = (0...36).map { point(angle: 2 * .pi * Double($0) / 36, distance: radius) }
+        let loopNodes = (0...36).map { Int64(1000 + $0 % 36) }
+        func spoke(id: Int64, at index: Int, length: Double, bend: Double = 0) -> (nodes: [Int64], points: [GeoPoint]) {
+            let angle = 2 * .pi * Double(index) / 36
+            let points = (0...10).map { step in
+                point(angle: angle + bend * Double(step) / 10, distance: radius + length * Double(step) / 10)
+            }
+            return ([Int64(1000 + index)] + (1...10).map { id * 100 + Int64($0) }, points)
+        }
+        func way(_ id: Int64, _ kind: TrailKind, _ name: String?, mtb: String? = nil, surface: String? = nil, _ line: (nodes: [Int64], points: [GeoPoint])) -> OsmWay {
+            OsmWay(id: id, kind: kind, name: name, sacScale: nil, mtbScale: mtb, surface: surface, bicycle: nil,
+                   nodes: line.nodes.map { KotlinLong(value: $0) }, points: line.points)
+        }
+        return [
+            way(1, .path, "Sognsvann rundt", surface: "gravel", (loopNodes, loop)),
+            way(2, .track, "Ullevålseterveien", surface: "gravel", spoke(id: 2, at: 9, length: 1800, bend: 0.3)),
+            way(3, .path, "Bjørnsjøstien", mtb: "2", surface: "ground", spoke(id: 3, at: 3, length: 1300, bend: -0.4)),
+            way(4, .path, nil, mtb: "1", surface: "ground", spoke(id: 4, at: 24, length: 900, bend: 0.5)),
+            way(5, .path, nil, surface: "rock", spoke(id: 5, at: 18, length: 1100, bend: -0.2)),
+            way(6, .path, "Skjærsjøstien", mtb: "3", surface: "ground", spoke(id: 6, at: 30, length: 1500, bend: 0.6)),
+        ]
     }
 
     // A circular route of the sample's length, one point per 30 s.
