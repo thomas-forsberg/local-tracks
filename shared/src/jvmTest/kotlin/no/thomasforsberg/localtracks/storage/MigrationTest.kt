@@ -150,4 +150,16 @@ class MigrationTest {
         assertEquals(7.2, energy.kcal(80.0), absoluteTolerance = 0.2)
         assertTrue(energy.fixedKcal > 0)
     }
+
+    @Test
+    fun version14AddsEmptyTrailsKeepingActivities() {
+        val driver = databaseAtVersion(14)
+        driver.execute(null, "INSERT INTO activity (id, sport, started_at, finished_at) VALUES (1, 'HIKING', 0, 60000)", 0)
+
+        migrateDatabase(driver, oldVersion = 14, newVersion = LocalTracksDatabase.Schema.version)
+
+        val database = createDatabase(driver)
+        assertEquals(0, database.trailQueries.wayCount().executeAsOne())
+        assertTrue(ActivityRepository(database).activity(1) != null)
+    }
 }

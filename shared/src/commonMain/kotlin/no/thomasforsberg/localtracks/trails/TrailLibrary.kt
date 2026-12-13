@@ -1,0 +1,328 @@
+package no.thomasforsberg.localtracks.trails
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import no.thomasforsberg.localtracks.db.LocalTracksDatabase
+import no.thomasforsberg.localtracks.db.Trail_way
+import no.thomasforsberg.localtracks.geo.distanceMeters
+import no.thomasforsberg.localtracks.maps.BoundingBox
+import no.thomasforsberg.localtracks.maps.MapRegion
+import no.thomasforsberg.localtracks.maps.MapRegionKind
+import no.thomasforsberg.localtracks.maps.REGION_GRID_ZOOM
+import no.thomasforsberg.localtracks.maps.TileArea
+import no.thomasforsberg.localtracks.maps.TileId
+import no.thomasforsberg.localtracks.maps.WebMercator
+import no.thomasforsberg.localtracks.routes.GeoPoint
+import no.thomasforsberg.localtracks.routes.lengthMeters
+import no.thomasforsberg.localtracks.storage.ActivityRepository
+import kotlin.coroutines.CoroutineContext
+import kotlin.math.floor
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
+
+// A line to draw: part of a trail that's all covered or all not.
+data class TrailLine(val osmId: Long, val kind: TrailKind, val covered: Boolean, val points: List<GeoPoint>)
+
+// Trail pieces joined into what a walker would call one trail: ways with the same name, or unnamed ways
+// that simply continue into each other (no junction between them).
+data class TrailStretch(
+    // The smallest OSM way id in it, stable between downloads as long as OSM doesn't change.
+    val id: Long,
+    val name: String?,
+    val kind: TrailKind,
+    val lengthMeters: Double,
+    val coveredMeters: Double,
+    val sacScale: String?,
+    val mtbScale: String?,
+    val surface: String?,
+    val wayIds: List<Long>,
+    val bounds: BoundingBox,
+    // From the position asked about; null when none was given.
+    val distanceMeters: Double?,
+) {
+    val coveredShare: Double get() = if (lengthMeters == 0.0) 0.0 else coveredMeters / lengthMeters
+
+    val isExplored: Boolean get() = coveredShare >= TrailCoverage.EXPLORED_SHARE
+}
+
+data class TrailScore(val totalMeters: Double, val exploredMeters: Double) {
+    val share: Double get() = if (totalMeters == 0.0) 0.0 else exploredMeters / totalMeters
+}
+
+// Trails from OpenStreetMap for the downloaded map areas, and how much of them the user's activities
+// have covered. Trails are downloaded per map area (the same grid squares Kartverket already sees);
+// comparing them with activities happens on the phone, and nothing about the activities leaves it.
+class TrailLibrary(
+    private val database: LocalTracksDatabase,
+    private val activities: ActivityRepository,
+    private val source: TrailSource,
+    private val clock: Clock = Clock.System,
+    private val workContext: CoroutineContext = Dispatchers.Default,
+) {
+    // For Swift, where Kotlin default arguments aren't available.
+    constructor(database: LocalTracksDatabase, activities: ActivityRepository, source: TrailSource) :
+        this(database, activities, source, Clock.System)
+
+    private val queries get() = database.trailQueries
+
+    // Saving downloaded trails and matching take turns, so no new way is marked matched unseen.
+    private val lock = Mutex()
+
+    val attribution: String get() = source.attribution
+
+    // Whether any of the area's squares has no trails yet, or trails older than a month.
+    fun needsDownload(region: MapRegion): Boolean = staleSquares(region, REFRESH_AFTER).isNotEmpty()
+
+    // Whether every square of the area has trails, however old.
+    fun hasTrails(region: MapRegion): Boolean = region.kind == MapRegionKind.AREA && staleSquares(region, Duration.INFINITE).isEmpty()
+
+    // Fetches the trails of every square that needs it, a block of squares per request. Throws when a
+    // request fails; blocks saved until then are kept. @Throws makes failures Swift errors.
+    @Throws(Exception::class)
+    suspend fun download(region: MapRegion) {
+        val stale = staleSquares(region, REFRESH_AFTER).toSet()
+        if (stale.isEmpty()) return
+        for (block in blocks(region.squares())) {
+            if (block.none { it in stale }) continue
+            val bounds = TileArea(REGION_GRID_ZOOM, block.minOf { it.x }, block.minOf { it.y }, block.maxOf { it.x }, block.maxOf { it.y }).bounds
+            val ways = source.ways(bounds)
+            lock.withLock { withContext(workContext) { save(block, ways) } }
+        }
+    }
+
+    // Forgets trails in squares no downloaded map area covers any more.
+    fun removeSquaresOutside(regions: List<MapRegion>) {
+        val kept = regions.flatMap { it.squares() }.toSet()
+        database.transaction {
+            queries.squares().executeAsList().filter { TileId(REGION_GRID_ZOOM, it.x.toInt(), it.y.toInt()) !in kept }.forEach {
+                queries.forgetSquareWays(it.x, it.y)
+                queries.deleteSquare(it.x, it.y)
+            }
+            queries.deleteWaysInNoSquare()
+        }
+    }
+
+    // Compares new activities with all trails, and new trails with all activities. Returns how many
+    // activities were checked for the first time.
+    suspend fun matchNewActivities(): Int = lock.withLock {
+        withContext(workContext) {
+            if (queries.anyCheckedActivityDeleted().executeAsOne()) {
+                database.transaction {
+                    queries.forgetAllCoverage()
+                    queries.forgetCheckedActivities()
+                }
+            }
+            val counted = queries.countedActivityBounds().executeAsList()
+            val checked = queries.checkedActivities().executeAsList().toSet()
+            val pending = queries.waysNeedingMatch().executeAsList().map { it.toTrailWay() }
+            val unchecked = counted.filter { it.activity_id !in checked }
+            if (unchecked.isEmpty() && pending.isEmpty()) return@withContext 0
+            val coverage = HashMap<Long, PieceSet>()
+            for (activity in counted) {
+                val box = BoundingBox(
+                    west = activity.west!! - MARGIN_DEGREES,
+                    south = activity.south!! - MARGIN_DEGREES,
+                    east = activity.east!! + MARGIN_DEGREES,
+                    north = activity.north!! + MARGIN_DEGREES,
+                )
+                val candidates = if (activity.activity_id in checked) pending.filter { it.bounds.overlaps(box) } else waysIn(box)
+                if (candidates.isEmpty()) continue
+                val index = TrackIndex(segments(activity.activity_id))
+                if (index.isEmpty) continue
+                for (way in candidates) {
+                    val covered = coverage[way.osmId] ?: way.covered.copy()
+                    if (index.cover(way, covered)) coverage[way.osmId] = covered
+                }
+            }
+            database.transaction {
+                coverage.forEach { (osmId, covered) -> queries.saveCoverage(covered.bytes, osmId) }
+                unchecked.forEach { queries.markChecked(it.activity_id) }
+                queries.markAllMatched()
+            }
+            unchecked.size
+        }
+    }
+
+    fun hasAnyTrails(): Boolean = queries.wayCount().executeAsOne() > 0
+
+    // Every trail matching the filter, split into covered and uncovered lines.
+    suspend fun lines(filter: TrailFilter): List<TrailLine> = withContext(workContext) {
+        allWays(filter).flatMap { it.lines() }
+    }
+
+    suspend fun lines(stretch: TrailStretch): List<TrailLine> = withContext(workContext) {
+        val ids = stretch.wayIds.toSet()
+        waysIn(stretch.bounds).filter { it.osmId in ids }.flatMap { it.lines() }
+    }
+
+    // Trails of at least MIN_STRETCH_METERS, nearest first when a position is given, otherwise longest first.
+    suspend fun stretches(filter: TrailFilter, near: GeoPoint?): List<TrailStretch> = withContext(workContext) {
+        val stretches = group(allWays(filter)).map { it.toStretch(near) }.filter { it.lengthMeters >= MIN_STRETCH_METERS }
+        if (near == null) stretches.sortedByDescending { it.lengthMeters } else stretches.sortedBy { it.distanceMeters }
+    }
+
+    // How much of the trails in a map area the activities have covered.
+    suspend fun score(region: MapRegion, filter: TrailFilter): TrailScore = withContext(workContext) {
+        val ways = waysIn(region.spec.bounds).filter(filter::accepts)
+        TrailScore(ways.sumOf { it.lengthMeters }, ways.sumOf { it.coveredMeters })
+    }
+
+    private fun save(block: List<TileId>, ways: List<OsmWay>) {
+        val squares = block.toSet()
+        val now = clock.now()
+        database.transaction {
+            block.forEach {
+                queries.forgetSquareWays(it.x.toLong(), it.y.toLong())
+                queries.saveSquare(it.x.toLong(), it.y.toLong(), now)
+            }
+            for (way in ways) {
+                // Ways reaching into the block from outside it without a point inside are left to their own square.
+                val inside = way.points.map(::squareOf).filter { it in squares }.toSet()
+                if (inside.isEmpty()) continue
+                store(way)
+                inside.forEach { queries.addWayToSquare(way.id, it.x.toLong(), it.y.toLong()) }
+            }
+            queries.deleteWaysInNoSquare()
+        }
+    }
+
+    private fun store(way: OsmWay) {
+        val geometry = TrailCodec.encodePoints(way.points)
+        val nodes = TrailCodec.encodeNodes(way.nodes)
+        val stored = queries.wayGeometry(way.id).executeAsOneOrNull()
+        if (stored != null && stored.contentEquals(geometry)) {
+            queries.updateWayTags(way.kind, way.name, way.sacScale, way.mtbScale, way.surface, way.bicycle, nodes, way.id)
+            return
+        }
+        // New, or redrawn in OSM: what was covered no longer lines up, so it's worked out again.
+        if (stored != null) queries.deleteWay(way.id)
+        val length = way.points.lengthMeters()
+        queries.insertWay(
+            way.id, way.kind, way.name, way.sacScale, way.mtbScale, way.surface, way.bicycle, length,
+            way.points.minOf { it.latitude }, way.points.minOf { it.longitude },
+            way.points.maxOf { it.latitude }, way.points.maxOf { it.longitude },
+            geometry, nodes, PieceSet(TrailCoverage.pieceCount(length)).bytes,
+        )
+    }
+
+    private fun staleSquares(region: MapRegion, maxAge: Duration): List<TileId> {
+        if (region.kind != MapRegionKind.AREA) return emptyList()
+        val fetched = queries.squares().executeAsList().associate { TileId(REGION_GRID_ZOOM, it.x.toInt(), it.y.toInt()) to it.fetched_at }
+        val now = clock.now()
+        return region.squares().filter { square -> fetched[square]?.let { now - it > maxAge } ?: true }
+    }
+
+    private fun MapRegion.squares(): List<TileId> =
+        if (kind == MapRegionKind.AREA) spec.area.at(REGION_GRID_ZOOM).tiles().toList() else emptyList()
+
+    private fun segments(activityId: Long): List<List<GeoPoint>> =
+        activities.trackPoints(activityId).groupBy { it.segmentIndex }.values.map { points ->
+            points.map { GeoPoint(it.point.latitude, it.point.longitude) }
+        }
+
+    private fun waysIn(box: BoundingBox): List<TrailWay> =
+        queries.waysIn(south = box.south, north = box.north, west = box.west, east = box.east).executeAsList().map { it.toTrailWay() }
+
+    private fun allWays(filter: TrailFilter): List<TrailWay> =
+        queries.allWays().executeAsList().map { it.toTrailWay() }.filter(filter::accepts)
+
+    private fun TrailWay.lines(): List<TrailLine> =
+        TrailCoverage.runs(points, covered).map { (isCovered, line) -> TrailLine(osmId, kind, isCovered, line) }
+
+    private fun List<TrailWay>.toStretch(near: GeoPoint?): TrailStretch {
+        val longest = maxBy { it.lengthMeters }
+        return TrailStretch(
+            id = minOf { it.osmId },
+            name = longest.name,
+            kind = longest.kind,
+            lengthMeters = sumOf { it.lengthMeters },
+            coveredMeters = sumOf { it.coveredMeters },
+            sacScale = mapNotNull { it.sacScale }.maxOrNull(),
+            mtbScale = mapNotNull { it.mtbScale }.maxOrNull(),
+            surface = longest.surface,
+            wayIds = map { it.osmId }.sorted(),
+            bounds = BoundingBox(
+                west = minOf { it.bounds.west },
+                south = minOf { it.bounds.south },
+                east = maxOf { it.bounds.east },
+                north = maxOf { it.bounds.north },
+            ),
+            distanceMeters = near?.let { here ->
+                minOf { way -> way.points.minOf { distanceMeters(here.latitude, here.longitude, it.latitude, it.longitude) } }
+            },
+        )
+    }
+
+    companion object {
+        val REFRESH_AFTER = 30.days
+
+        // Squares per side of one request: 3 × 3 squares is about 30 × 30 km in southern Norway.
+        const val BLOCK_SQUARES = 3
+
+        const val MIN_STRETCH_METERS = 150.0
+
+        // Around an activity's box, so trails just outside it still count: more than the corridor.
+        private const val MARGIN_DEGREES = 0.0005
+
+        internal fun squareOf(point: GeoPoint) = TileId(
+            REGION_GRID_ZOOM,
+            floor(WebMercator.tileX(point.longitude, REGION_GRID_ZOOM)).toInt(),
+            floor(WebMercator.tileY(point.latitude, REGION_GRID_ZOOM)).toInt(),
+        )
+
+        internal fun blocks(squares: List<TileId>): List<List<TileId>> =
+            squares.groupBy { (it.x / BLOCK_SQUARES) to (it.y / BLOCK_SQUARES) }.values.toList()
+
+        // Joins the ways into stretches: same-named ways meeting anywhere, and unnamed ways of one kind
+        // where exactly two of them end at a node nothing else passes through.
+        internal fun group(ways: List<TrailWay>): List<List<TrailWay>> {
+            val parent = IntArray(ways.size) { it }
+            fun root(i: Int): Int {
+                var r = i
+                while (parent[r] != r) r = parent[r]
+                parent[i] = r
+                return r
+            }
+            fun join(a: Int, b: Int) {
+                parent[root(a)] = root(b)
+            }
+
+            val uses = HashMap<Long, Int>()
+            ways.forEach { way -> way.nodes.forEach { uses[it] = (uses[it] ?: 0) + 1 } }
+            val ends = HashMap<Long, MutableList<Int>>()
+            ways.forEachIndexed { i, way -> setOf(way.nodes.first(), way.nodes.last()).forEach { ends.getOrPut(it) { mutableListOf() } += i } }
+            for ((node, enders) in ends) {
+                if (enders.size != 2 || uses[node] != 2) continue
+                val (a, b) = enders
+                if (ways[a].name == null && ways[b].name == null && ways[a].kind == ways[b].kind) join(a, b)
+            }
+            val byName = HashMap<Pair<String, Long>, Int>()
+            ways.forEachIndexed { i, way ->
+                val name = way.name ?: return@forEachIndexed
+                way.nodes.forEach { node -> byName[name to node]?.let { join(i, it) } ?: byName.put(name to node, i) }
+            }
+            return ways.indices.groupBy(::root).values.map { group -> group.map { ways[it] } }
+        }
+    }
+}
+
+internal fun BoundingBox.overlaps(other: BoundingBox) =
+    east >= other.west && west <= other.east && north >= other.south && south <= other.north
+
+private fun Trail_way.toTrailWay() = TrailWay(
+    osmId = osm_id,
+    kind = kind,
+    name = name,
+    sacScale = sac_scale,
+    mtbScale = mtb_scale,
+    surface = surface,
+    bicycle = bicycle,
+    lengthMeters = length_meters,
+    bounds = BoundingBox(west = min_longitude, south = min_latitude, east = max_longitude, north = max_latitude),
+    points = TrailCodec.decodePoints(geometry),
+    nodes = TrailCodec.decodeNodes(nodes),
+    covered = PieceSet(TrailCoverage.pieceCount(length_meters), covered),
+)
