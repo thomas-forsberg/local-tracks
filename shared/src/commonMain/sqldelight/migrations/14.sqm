@@ -1,0 +1,39 @@
+-- Schema version 14 → 15: trails from OpenStreetMap for the Discover tab, and which of them activities have covered.
+CREATE TABLE trail_way (
+    osm_id INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL,
+    name TEXT,
+    sac_scale TEXT,
+    mtb_scale TEXT,
+    surface TEXT,
+    bicycle TEXT,
+    length_meters REAL NOT NULL,
+    min_latitude REAL NOT NULL,
+    min_longitude REAL NOT NULL,
+    max_latitude REAL NOT NULL,
+    max_longitude REAL NOT NULL,
+    geometry BLOB NOT NULL,
+    nodes BLOB NOT NULL,
+    covered BLOB NOT NULL,
+    needs_match INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE INDEX trail_way_latitude ON trail_way (min_latitude, max_latitude);
+
+CREATE TABLE trail_square (
+    x INTEGER NOT NULL,
+    y INTEGER NOT NULL,
+    fetched_at INTEGER NOT NULL,
+    PRIMARY KEY (x, y)
+);
+
+CREATE TABLE trail_way_square (
+    osm_id INTEGER NOT NULL,
+    x INTEGER NOT NULL,
+    y INTEGER NOT NULL,
+    PRIMARY KEY (osm_id, x, y)
+) WITHOUT ROWID;
+
+CREATE TABLE trail_activity (
+    activity_id INTEGER PRIMARY KEY
+);

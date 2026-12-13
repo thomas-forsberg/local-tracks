@@ -1,0 +1,131 @@
+import kotlin.Boolean;
+import kotlin.time.Instant;
+import no.thomasforsberg.localtracks.trails.TrailKind;
+
+-- Paths and forest roads from OpenStreetMap, for the downloaded map areas.
+CREATE TABLE trail_way (
+    -- The OSM way id.
+    osm_id INTEGER PRIMARY KEY,
+    kind TEXT AS TrailKind NOT NULL,
+    name TEXT,
+    -- OSM difficulty tags as written there: sac_scale (hiking) and mtb:scale (0–6, may carry + or -).
+    sac_scale TEXT,
+    mtb_scale TEXT,
+    surface TEXT,
+    -- The OSM bicycle tag (yes, designated, no, …).
+    bicycle TEXT,
+    length_meters REAL NOT NULL,
+    min_latitude REAL NOT NULL,
+    min_longitude REAL NOT NULL,
+    max_latitude REAL NOT NULL,
+    max_longitude REAL NOT NULL,
+    -- Points as pairs of 32-bit integers in 1e-7 degrees (see TrailCodec).
+    geometry BLOB NOT NULL,
+    -- The OSM node id of every point, for finding where trails meet.
+    nodes BLOB NOT NULL,
+    -- One bit per piece of the way (see TrailCoverage): set once an activity has passed along it.
+    covered BLOB NOT NULL,
+    -- New or changed ways still have to be compared with the activities already checked.
+    needs_match INTEGER AS Boolean NOT NULL DEFAULT 1
+);
+
+CREATE INDEX trail_way_latitude ON trail_way (min_latitude, max_latitude);
+
+-- Grid squares (zoom-11 tiles, as for map areas) whose trails have been downloaded.
+CREATE TABLE trail_square (
+    x INTEGER NOT NULL,
+    y INTEGER NOT NULL,
+    fetched_at INTEGER AS Instant NOT NULL,
+    PRIMARY KEY (x, y)
+);
+
+-- Which squares each way lies in; a way is kept while any of them is.
+CREATE TABLE trail_way_square (
+    osm_id INTEGER NOT NULL,
+    x INTEGER NOT NULL,
+    y INTEGER NOT NULL,
+    PRIMARY KEY (osm_id, x, y)
+) WITHOUT ROWID;
+
+-- Finished activities already compared with the trails.
+CREATE TABLE trail_activity (
+    activity_id INTEGER PRIMARY KEY
+);
+
+squares:
+SELECT * FROM trail_square;
+
+saveSquare:
+INSERT OR REPLACE INTO trail_square (x, y, fetched_at) VALUES (?, ?, ?);
+
+forgetSquareWays:
+DELETE FROM trail_way_square WHERE x = ? AND y = ?;
+
+deleteSquare:
+DELETE FROM trail_square WHERE x = ? AND y = ?;
+
+addWayToSquare:
+INSERT OR IGNORE INTO trail_way_square (osm_id, x, y) VALUES (?, ?, ?);
+
+deleteWaysInNoSquare:
+DELETE FROM trail_way WHERE osm_id NOT IN (SELECT osm_id FROM trail_way_square);
+
+wayGeometry:
+SELECT geometry FROM trail_way WHERE osm_id = ?;
+
+insertWay:
+INSERT INTO trail_way (osm_id, kind, name, sac_scale, mtb_scale, surface, bicycle, length_meters,
+    min_latitude, min_longitude, max_latitude, max_longitude, geometry, nodes, covered, needs_match)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1);
+
+-- Same geometry as before: tags may have changed, what's been covered still holds.
+updateWayTags:
+UPDATE trail_way SET kind = :kind, name = :name, sac_scale = :sacScale, mtb_scale = :mtbScale, surface = :surface,
+    bicycle = :bicycle, nodes = :nodes
+WHERE osm_id = :osmId;
+
+deleteWay:
+DELETE FROM trail_way WHERE osm_id = ?;
+
+waysIn:
+SELECT * FROM trail_way
+WHERE max_latitude >= :south AND min_latitude <= :north AND max_longitude >= :west AND min_longitude <= :east;
+
+allWays:
+SELECT * FROM trail_way;
+
+waysNeedingMatch:
+SELECT * FROM trail_way WHERE needs_match = 1;
+
+saveCoverage:
+UPDATE trail_way SET covered = :covered WHERE osm_id = :osmId;
+
+markAllMatched:
+UPDATE trail_way SET needs_match = 0 WHERE needs_match = 1;
+
+wayCount:
+SELECT count(*) FROM trail_way;
+
+checkedActivities:
+SELECT activity_id FROM trail_activity;
+
+markChecked:
+INSERT OR IGNORE INTO trail_activity (activity_id) VALUES (?);
+
+anyCheckedActivityDeleted:
+SELECT EXISTS (SELECT 1 FROM trail_activity WHERE activity_id NOT IN (SELECT id FROM activity));
+
+-- After an activity is deleted its coverage can't be taken out piece by piece: start over.
+forgetAllCoverage:
+UPDATE trail_way SET covered = zeroblob(length(covered)), needs_match = 1;
+
+forgetCheckedActivities:
+DELETE FROM trail_activity;
+
+-- Finished activities that count towards explored trails (not ones that look like a car trip), with
+-- the box around their points.
+countedActivityBounds:
+SELECT track_point.activity_id, min(latitude) AS south, max(latitude) AS north, min(longitude) AS west, max(longitude) AS east
+FROM track_point JOIN activity ON activity.id = track_point.activity_id
+WHERE activity.finished_at IS NOT NULL AND activity.suspected_car = 0
+GROUP BY track_point.activity_id;

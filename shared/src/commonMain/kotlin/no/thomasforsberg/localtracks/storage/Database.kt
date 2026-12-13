@@ -9,6 +9,8 @@ import no.thomasforsberg.localtracks.db.LocalTracksDatabase
 import no.thomasforsberg.localtracks.db.Map_region
 import no.thomasforsberg.localtracks.db.Route
 import no.thomasforsberg.localtracks.db.Track_point
+import no.thomasforsberg.localtracks.db.Trail_square
+import no.thomasforsberg.localtracks.db.Trail_way
 import no.thomasforsberg.localtracks.db.Weather_reading
 import no.thomasforsberg.localtracks.recording.elevationGainMeters
 import no.thomasforsberg.localtracks.track.measure
@@ -40,6 +42,8 @@ fun createDatabase(driver: SqlDriver): LocalTracksDatabase = LocalTracksDatabase
         momentAdapter = EnumColumnAdapter(),
         forecast_timeAdapter = InstantAdapter,
     ),
+    trail_wayAdapter = Trail_way.Adapter(kindAdapter = EnumColumnAdapter()),
+    trail_squareAdapter = Trail_square.Adapter(fetched_atAdapter = InstantAdapter),
 )
 
 // Schema steps first, then data fixes. Data fixes use today's queries, so they can only run once the
