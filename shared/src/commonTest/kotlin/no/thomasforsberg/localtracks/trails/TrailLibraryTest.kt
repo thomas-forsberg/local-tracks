@@ -33,7 +33,8 @@ class TrailLibraryTest {
     private val regions = MapRegionRepository(database)
     private val clock = TestClock(Instant.parse("2026-12-13T10:00:00Z"))
     private val source = FakeSource()
-    private val library = TrailLibrary(database, activities, source, clock)
+    // The test trails are short; real ones are judged as networks of at least 3 km.
+    private val library = TrailLibrary(database, activities, source, clock, minNetworkMeters = 150.0)
 
     // Two trails ~400 m long side by side, 200 m apart, joined at the top by a short unnamed connector,
     // and a named trail in two ways.
@@ -94,14 +95,14 @@ class TrailLibraryTest {
         library.download(area())
 
         library.matchNewActivities()
-        val stretches = library.stretches(TrailFilter(), near = null).associateBy { it.id }
+        val stretches = library.networks(TrailFilter(), near = null).associateBy { it.id }
         assertTrue(stretches.getValue(1).isExplored)
         assertEquals(0.0, stretches.getValue(2).coveredShare)
 
         // A walk after the trails arrived.
         record(walk(east.take(3)), day = 2)
         assertEquals(1, library.matchNewActivities())
-        assertEquals(0.5, library.stretches(TrailFilter(), near = null).single { it.id == 2L }.coveredShare, 0.1)
+        assertEquals(0.5, library.networks(TrailFilter(), near = null).single { it.id == 2L }.coveredShare, 0.1)
         assertEquals(0, library.matchNewActivities(), "nothing new")
     }
 
@@ -113,7 +114,7 @@ class TrailLibraryTest {
         library.download(area())
 
         library.matchNewActivities()
-        assertEquals(0.0, library.stretches(TrailFilter(), near = null).single().coveredShare)
+        assertEquals(0.0, library.networks(TrailFilter(), near = null).single().coveredShare)
     }
 
     @Test
@@ -126,7 +127,7 @@ class TrailLibraryTest {
 
         activities.delete(first)
         library.matchNewActivities()
-        val shares = library.stretches(TrailFilter(), near = null).associate { it.id to it.coveredShare }
+        val shares = library.networks(TrailFilter(), near = null).associate { it.id to it.coveredShare }
         assertEquals(mapOf(1L to 0.0, 2L to 1.0), shares)
     }
 
@@ -144,25 +145,39 @@ class TrailLibraryTest {
         library.download(region)
         library.matchNewActivities()
 
-        val stretches = library.stretches(TrailFilter(), near = null)
+        val stretches = library.networks(TrailFilter(), near = null)
         assertEquals("Vestre sti", stretches.single { it.id == 1L }.name)
         assertTrue(stretches.all { it.isExplored })
     }
 
     @Test
-    fun unnamedWaysThatContinueIntoEachOtherAreOneStretchButNotAcrossAJunction() {
-        // a → b continue at node 10; at node 20 three ways meet, so c stays on its own.
+    fun waysSharingANodeAreOneNetworkNamedByItsLongestNamedTrail() {
+        // a–b meet at node 10, b–c–d at node 20; e, f and g meet at node 34; h touches nothing.
         val a = TrailCoverageTest.way(west.take(3), id = 1).copy(nodes = listOf(1, 2, 10))
         val b = TrailCoverageTest.way(west.drop(2), id = 2).copy(nodes = listOf(10, 3, 20))
         val c = TrailCoverageTest.way(east, id = 3).copy(nodes = listOf(20, 4, 5, 6, 7))
-        val d = TrailCoverageTest.way(road, id = 4).copy(nodes = listOf(20, 8, 9, 11, 12))
-        // Named pieces meeting at a junction still belong together.
-        val e = TrailCoverageTest.way(road, id = 5, name = "Kyststien").copy(nodes = listOf(30, 31, 32, 33, 34))
-        val f = TrailCoverageTest.way(road, id = 6, name = "Kyststien").copy(nodes = listOf(34, 35, 36, 37, 38))
-        val g = TrailCoverageTest.way(road, id = 7).copy(nodes = listOf(34, 40, 41, 42, 43))
+        val d = TrailCoverageTest.way(road, id = 4).copy(nodes = listOf(8, 9, 20, 11, 12))
+        val e = TrailCoverageTest.way(road.take(2), id = 5, name = "Kyststien").copy(nodes = listOf(30, 34))
+        val f = TrailCoverageTest.way(road, id = 6, name = "Blåløypa").copy(nodes = listOf(34, 35, 36, 37, 38))
+        val g = TrailCoverageTest.way(road.take(2), id = 7, name = "Kyststien").copy(nodes = listOf(34, 40))
+        val h = TrailCoverageTest.way(road, id = 8).copy(nodes = listOf(50, 51, 52, 53, 54))
 
-        val groups = TrailLibrary.group(listOf(a, b, c, d, e, f, g)).map { group -> group.map { it.osmId }.sorted() }.sortedBy { it.first() }
-        assertEquals(listOf(listOf(1L, 2L), listOf(3L), listOf(4L), listOf(5L, 6L), listOf(7L)), groups)
+        val groups = TrailLibrary.group(listOf(a, b, c, d, e, f, g, h)).map { group -> group.map { it.osmId }.sorted() }.sortedBy { it.first() }
+        assertEquals(listOf(listOf(1L, 2L, 3L, 4L), listOf(5L, 6L, 7L), listOf(8L)), groups)
+    }
+
+    @Test
+    fun networksShorterThan3KmAreLeftOut() = runTest {
+        // ~3.2 km and ~400 m, apart.
+        val long = (0..36).map { GeoPoint(59.95 + it * 0.0009, 10.710) }
+        source.ways = listOf(osm(1, long, name = "Langstien"), osm(2, west))
+        val strict = TrailLibrary(database, activities, source, clock)
+        strict.download(area(BoundingBox(10.69, 59.94, 10.72, 59.99)))
+
+        val networks = strict.networks(TrailFilter(), near = null)
+        assertEquals(listOf(1L), networks.map { it.id })
+        assertEquals("Langstien", networks.single().name)
+        assertEquals(setOf(1L), strict.lines(TrailFilter()).map { it.osmId }.toSet())
     }
 
     @Test
@@ -171,7 +186,7 @@ class TrailLibraryTest {
         library.download(area())
 
         val nearEast = GeoPoint(59.951, 10.7040)
-        val stretches = library.stretches(TrailFilter(), near = nearEast)
+        val stretches = library.networks(TrailFilter(), near = nearEast)
         assertEquals(listOf(2L, 1L), stretches.map { it.id })
         assertTrue(stretches[0].distanceMeters!! < 30)
     }
@@ -181,7 +196,7 @@ class TrailLibraryTest {
         source.ways = listOf(osm(1, west, mtb = "1"), osm(2, east, mtb = "4"), osm(3, road, kind = TrailKind.TRACK))
         library.download(area(BoundingBox(10.69, 59.94, 10.72, 59.96)))
 
-        suspend fun ids(filter: TrailFilter) = library.stretches(filter, near = null).map { it.id }.sorted()
+        suspend fun ids(filter: TrailFilter) = library.networks(filter, near = null).map { it.id }.sorted()
         assertEquals(listOf(1L, 2L, 3L), ids(TrailFilter()))
         assertEquals(listOf(1L, 2L), ids(TrailFilter(includeForestRoads = false)))
         assertEquals(listOf(1L, 3L), ids(TrailFilter(use = TrailUse.BIKE, maxMtbScale = 2)))
@@ -221,8 +236,8 @@ class TrailLibraryTest {
             assertTrue(distanceMeters(59.95, 10.70, corner.latitude, corner.longitude) <= TrailLibrary.RADIUS_METERS)
         }
 
-        assertEquals(listOf(1L), library.stretches(TrailFilter(), near = null).map { it.id })
-        assertTrue(library.stretches(TrailFilter(), near = null).single().distanceMeters!! < 10, "from home without a position")
+        assertEquals(listOf(1L), library.networks(TrailFilter(), near = null).map { it.id })
+        assertTrue(library.networks(TrailFilter(), near = null).single().distanceMeters!! < 10, "from home without a position")
     }
 
     @Test

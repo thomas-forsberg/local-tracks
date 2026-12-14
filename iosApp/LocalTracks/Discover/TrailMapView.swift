@@ -3,7 +3,7 @@ import Shared
 import SwiftUI
 
 // Trails over the downloaded maps: the ones still to explore in the accent colour, the covered parts
-// faded, and an optional highlighted stretch on top.
+// faded, and an optional highlighted network on top.
 struct TrailMapView: UIViewRepresentable {
     let lines: [DrawnTrailLine]
     // Changes whenever `lines` does, so they're only rebuilt then.
@@ -88,16 +88,19 @@ struct TrailMapView: UIViewRepresentable {
                     return line
                 }
             }
+            // The highlighted network keeps the two colours: what's left in orange, what's covered in green.
             let highlightIds = parent.highlighted.map(\.osmId)
-            if highlightIds != drawnHighlight || style.source(withIdentifier: "trails-highlight") == nil {
+            if highlightIds != drawnHighlight || style.source(withIdentifier: "trails-highlight-open") == nil {
                 drawnHighlight = highlightIds
-                setLines(parent.highlighted, id: "trails-highlight", in: style) { source in
-                    let line = MLNLineStyleLayer(identifier: "trails-highlight", source: source)
-                    line.lineColor = NSExpression(forConstantValue: UIColor(Theme.accent))
-                    line.lineWidth = NSExpression(forConstantValue: 6)
-                    line.lineCap = NSExpression(forConstantValue: "round")
-                    line.lineJoin = NSExpression(forConstantValue: "round")
-                    return line
+                for (id, covered, color) in [("trails-highlight-covered", true, Theme.forest), ("trails-highlight-open", false, Theme.accent)] {
+                    setLines(parent.highlighted.filter { $0.covered == covered }, id: id, in: style) { source in
+                        let line = MLNLineStyleLayer(identifier: id, source: source)
+                        line.lineColor = NSExpression(forConstantValue: UIColor(color))
+                        line.lineWidth = NSExpression(forConstantValue: 6)
+                        line.lineCap = NSExpression(forConstantValue: "round")
+                        line.lineJoin = NSExpression(forConstantValue: "round")
+                        return line
+                    }
                 }
             }
         }

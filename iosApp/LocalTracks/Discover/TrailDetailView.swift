@@ -3,15 +3,15 @@ import SwiftUI
 
 // One trail: where it goes, how long and hard it is, and how much of it you've covered.
 struct TrailDetailView: View {
-    let stretch: TrailStretch
+    let network: TrailNetwork
     let trails: TrailController
     @Environment(MapLibrary.self) private var library: MapLibrary?
     @State private var focus: TrailMapView.FocusRequest
 
-    init(stretch: TrailStretch, trails: TrailController) {
-        self.stretch = stretch
+    init(network: TrailNetwork, trails: TrailController) {
+        self.network = network
         self.trails = trails
-        _focus = State(initialValue: TrailMapView.FocusRequest(bounds: stretch.bounds))
+        _focus = State(initialValue: TrailMapView.FocusRequest(bounds: network.bounds))
     }
 
     var body: some View {
@@ -20,7 +20,7 @@ struct TrailDetailView: View {
                 TrailMapView(
                     lines: trails.snapshot.lines,
                     version: trails.version,
-                    highlighted: trails.lines(of: stretch),
+                    highlighted: trails.lines(of: network),
                     regions: library?.displayableRegions ?? [],
                     fileURL: { region in library?.fileURL(for: region) ?? URL(fileURLWithPath: "/") },
                     focus: focus
@@ -30,21 +30,29 @@ struct TrailDetailView: View {
                 .overlay(alignment: .bottomLeading) { TrailMapAttribution(trails: trails.attribution) }
 
                 LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], alignment: .leading, spacing: 16) {
-                    Fact(title: "Length", value: Formatters.distance(meters: stretch.lengthMeters))
-                    Fact(title: "Explored", value: TrailFormat.percent(stretch.coveredShare))
-                    if let away = stretch.distanceMeters?.doubleValue {
-                        Fact(title: "From you", value: Formatters.distance(meters: away))
+                    Fact(title: "Length", value: Formatters.distance(meters: network.lengthMeters))
+                    Fact(title: "Explored", value: TrailFormat.percent(network.coveredShare))
+                    if let away = network.distanceMeters?.doubleValue {
+                        Fact(title: "Distance", value: Formatters.distance(meters: away))
                     }
-                    Fact(title: "Type", value: TrailFormat.kind(stretch.kind))
-                    if let grade = TrailFormat.mtbGrade(stretch.mtbScale) {
-                        Fact(title: "MTB difficulty", value: grade)
+                    Fact(title: "Mostly", value: TrailFormat.kind(network.kind))
+                    if let grade = TrailFormat.mtbGrade(network.mtbScale) {
+                        Fact(title: "Hardest MTB grade", value: grade)
                     }
-                    if let grade = TrailFormat.hikingGrade(stretch.sacScale) {
-                        Fact(title: "Hiking difficulty", value: grade)
+                    if let grade = TrailFormat.hikingGrade(network.sacScale) {
+                        Fact(title: "Hardest hiking grade", value: grade)
                     }
-                    if let surface = TrailFormat.surface(stretch.surface) {
+                    if let surface = TrailFormat.surface(network.surface) {
                         Fact(title: "Surface", value: surface)
                     }
+                }
+
+                if !network.names.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        StatLabel("Named trails")
+                        Text(network.names.formatted(.list(type: .and)))
+                    }
+                    .accessibilityElement(children: .combine)
                 }
 
                 Text("Trail data from OpenStreetMap. Which parts you've covered is worked out on your phone, from your own activities.")
@@ -54,7 +62,7 @@ struct TrailDetailView: View {
             .padding()
         }
         .background(Theme.background)
-        .navigationTitle(TrailFormat.title(stretch))
+        .navigationTitle(TrailFormat.title(network))
         .navigationBarTitleDisplayMode(.inline)
     }
 

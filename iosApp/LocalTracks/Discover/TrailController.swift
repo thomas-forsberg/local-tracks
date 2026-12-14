@@ -12,7 +12,7 @@ struct DrawnTrailLine: Sendable {
 // What the Discover tab shows for the current filter.
 struct TrailSnapshot: @unchecked Sendable {
     var lines: [DrawnTrailLine] = []
-    var stretches: [TrailStretch] = []
+    var networks: [TrailNetwork] = []
     // Of everything shown.
     var score: TrailScore?
 }
@@ -71,7 +71,7 @@ final class TrailController {
 
     var areas: [MapRegion] { maps.areas }
 
-    var unexplored: [TrailStretch] { snapshot.stretches.filter { !$0.isExplored } }
+    var unexplored: [TrailNetwork] { snapshot.networks.filter { !$0.isExplored } }
 
     // Auto-record's home: trails are fetched and shown within TrailLibrary.RADIUS_METERS of it.
     var home: GeoPoint? { library.home }
@@ -136,8 +136,8 @@ final class TrailController {
         await reload()
     }
 
-    func lines(of stretch: TrailStretch) -> [DrawnTrailLine] {
-        let ids = Set(stretch.wayIds.map(\.int64Value))
+    func lines(of network: TrailNetwork) -> [DrawnTrailLine] {
+        let ids = Set(network.wayIds.map(\.int64Value))
         return snapshot.lines.filter { ids.contains($0.osmId) }
     }
 
@@ -207,7 +207,7 @@ private final class TrailWork: @unchecked Sendable {
         )
         let lines = (try? await library.lines(filter: filter)) ?? []
         let point = near.map { GeoPoint(latitude: $0.latitude, longitude: $0.longitude) }
-        let stretches = (try? await library.stretches(filter: filter, near: point)) ?? []
+        let networks = (try? await library.networks(filter: filter, near: point)) ?? []
         let score = try? await library.score(filter: filter)
         return TrailSnapshot(
             lines: lines.map { line in
@@ -217,7 +217,7 @@ private final class TrailWork: @unchecked Sendable {
                     coordinates: line.points.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
                 )
             },
-            stretches: stretches,
+            networks: networks,
             score: score
         )
     }

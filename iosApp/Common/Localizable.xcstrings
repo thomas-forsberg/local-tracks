@@ -231,6 +231,26 @@
         }
       }
     },
+    "Also %@": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Også %@"
+          }
+        }
+      }
+    },
+    "Also %@ and more": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Også %@ med flere"
+          }
+        }
+      }
+    },
     "Anticlockwise": {
       "localizations": {
         "nb": {
@@ -632,16 +652,6 @@
         }
       }
     },
-    "From you": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fra deg"
-          }
-        }
-      }
-    },
     "Getting trails from OpenStreetMap…": {
       "localizations": {
         "nb": {
@@ -702,12 +712,22 @@
         }
       }
     },
-    "Hiking difficulty": {
+    "Hardest hiking grade": {
       "localizations": {
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turgradering"
+            "value": "Vanskeligste turgrad"
+          }
+        }
+      }
+    },
+    "Hardest MTB grade": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vanskeligste MTB-grad"
           }
         }
       }
@@ -722,12 +742,12 @@
         }
       }
     },
-    "MTB difficulty": {
+    "Mostly": {
       "localizations": {
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "MTB-gradering"
+            "value": "Mest"
           }
         }
       }
@@ -739,6 +759,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "N"
+          }
+        }
+      }
+    },
+    "Named trails": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stier med navn"
           }
         }
       }
@@ -1078,16 +1108,6 @@
         }
       }
     },
-    "Type": {
-      "localizations": {
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Type"
-          }
-        }
-      }
-    },
     "Unexplored near home": {
       "localizations": {
         "nb": {
@@ -1114,6 +1134,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Uutforskede stier"
+          }
+        }
+      }
+    },
+    "Unnamed trails": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stier uten navn"
           }
         }
       }

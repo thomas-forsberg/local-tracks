@@ -27,17 +27,20 @@ import kotlin.time.Duration.Companion.days
 // A line to draw: part of a trail that's all covered or all not.
 data class TrailLine(val osmId: Long, val kind: TrailKind, val covered: Boolean, val points: List<GeoPoint>)
 
-// Trail pieces joined into what a walker would call one trail: ways with the same name, or unnamed ways
-// that simply continue into each other (no junction between them).
-data class TrailStretch(
+// Trails that connect into one network, like the paths through a patch of forest. OSM stores trails as
+// pieces between junctions, rarely more than a few hundred metres long; a network is what's worth a trip.
+data class TrailNetwork(
     // The smallest OSM way id in it, stable between downloads as long as OSM doesn't change.
     val id: Long,
-    val name: String?,
+    // Its named trails, longest first.
+    val names: List<String>,
+    // The kind most of it is.
     val kind: TrailKind,
     val lengthMeters: Double,
     val coveredMeters: Double,
     val sacScale: String?,
     val mtbScale: String?,
+    // The surface most of it has, where tagged.
     val surface: String?,
     val wayIds: List<Long>,
     val bounds: BoundingBox,
@@ -47,6 +50,8 @@ data class TrailStretch(
     val coveredShare: Double get() = if (lengthMeters == 0.0) 0.0 else coveredMeters / lengthMeters
 
     val isExplored: Boolean get() = coveredShare >= TrailCoverage.EXPLORED_SHARE
+
+    val name: String? get() = names.firstOrNull()
 }
 
 data class TrailScore(val totalMeters: Double, val exploredMeters: Double) {
@@ -62,6 +67,8 @@ class TrailLibrary(
     private val source: TrailSource,
     private val clock: Clock = Clock.System,
     private val workContext: CoroutineContext = Dispatchers.Default,
+    // Smaller networks are left out: short bits that lead nowhere.
+    private val minNetworkMeters: Double = MIN_NETWORK_METERS,
 ) {
     // For Swift, where Kotlin default arguments aren't available.
     constructor(database: LocalTracksDatabase, activities: ActivityRepository, source: TrailSource) :
@@ -160,27 +167,27 @@ class TrailLibrary(
 
     fun hasAnyTrails(): Boolean = queries.wayCount().executeAsOne() > 0
 
-    // Every trail matching the filter, split into covered and uncovered lines.
+    // Every trail in the networks shown, split into covered and uncovered lines.
     suspend fun lines(filter: TrailFilter): List<TrailLine> = withContext(workContext) {
-        allWays(filter).flatMap { it.lines() }
+        networkWays(filter).flatten().flatMap { it.lines() }
     }
 
-    suspend fun lines(stretch: TrailStretch): List<TrailLine> = withContext(workContext) {
-        val ids = stretch.wayIds.toSet()
-        waysIn(stretch.bounds).filter { it.osmId in ids }.flatMap { it.lines() }
+    suspend fun lines(network: TrailNetwork): List<TrailLine> = withContext(workContext) {
+        val ids = network.wayIds.toSet()
+        waysIn(network.bounds).filter { it.osmId in ids }.flatMap { it.lines() }
     }
 
-    // Trails of at least MIN_STRETCH_METERS, nearest first: to the position given, otherwise to home.
+    // Networks of at least minNetworkMeters, nearest first: to the position given, otherwise to home.
     // Without either, longest first.
-    suspend fun stretches(filter: TrailFilter, near: GeoPoint?): List<TrailStretch> = withContext(workContext) {
+    suspend fun networks(filter: TrailFilter, near: GeoPoint?): List<TrailNetwork> = withContext(workContext) {
         val from = near ?: home
-        val stretches = group(allWays(filter)).map { it.toStretch(from) }.filter { it.lengthMeters >= MIN_STRETCH_METERS }
-        if (from == null) stretches.sortedByDescending { it.lengthMeters } else stretches.sortedBy { it.distanceMeters }
+        val networks = networkWays(filter).map { it.toNetwork(from) }
+        if (from == null) networks.sortedByDescending { it.lengthMeters } else networks.sortedBy { it.distanceMeters }
     }
 
     // How much of the trails shown (near home) the activities have covered.
     suspend fun score(filter: TrailFilter): TrailScore = withContext(workContext) {
-        val ways = allWays(filter)
+        val ways = networkWays(filter).flatten()
         TrailScore(ways.sumOf { it.lengthMeters }, ways.sumOf { it.coveredMeters })
     }
 
@@ -258,20 +265,26 @@ class TrailLibrary(
             .filter { filter.accepts(it) && (home == null || it.bounds.distanceFrom(home) <= RADIUS_METERS) }
     }
 
+    private fun networkWays(filter: TrailFilter): List<List<TrailWay>> =
+        group(allWays(filter)).filter { network -> network.sumOf { it.lengthMeters } >= minNetworkMeters }
+
     private fun TrailWay.lines(): List<TrailLine> =
         TrailCoverage.runs(points, covered).map { (isCovered, line) -> TrailLine(osmId, kind, isCovered, line) }
 
-    private fun List<TrailWay>.toStretch(near: GeoPoint?): TrailStretch {
-        val longest = maxBy { it.lengthMeters }
-        return TrailStretch(
+    private fun List<TrailWay>.toNetwork(near: GeoPoint?): TrailNetwork {
+        fun <T> mostOf(value: (TrailWay) -> T?): T? =
+            mapNotNull { way -> value(way)?.let { it to way.lengthMeters } }
+                .groupBy({ it.first }, { it.second }).maxByOrNull { it.value.sum() }?.key
+        return TrailNetwork(
             id = minOf { it.osmId },
-            name = longest.name,
-            kind = longest.kind,
+            names = mapNotNull { way -> way.name?.let { it to way.lengthMeters } }
+                .groupBy({ it.first }, { it.second }).entries.sortedByDescending { it.value.sum() }.map { it.key },
+            kind = mostOf { it.kind } ?: TrailKind.PATH,
             lengthMeters = sumOf { it.lengthMeters },
             coveredMeters = sumOf { it.coveredMeters },
             sacScale = mapNotNull { it.sacScale }.maxOrNull(),
             mtbScale = mapNotNull { it.mtbScale }.maxOrNull(),
-            surface = longest.surface,
+            surface = mostOf { it.surface },
             wayIds = map { it.osmId }.sorted(),
             bounds = BoundingBox(
                 west = minOf { it.bounds.west },
@@ -294,7 +307,7 @@ class TrailLibrary(
         // Squares per side of one request: 3 × 3 squares is about 30 × 30 km in southern Norway.
         const val BLOCK_SQUARES = 3
 
-        const val MIN_STRETCH_METERS = 150.0
+        const val MIN_NETWORK_METERS = 3_000.0
 
         // Around an activity's box, so trails just outside it still count: more than the corridor.
         private const val MARGIN_DEGREES = 0.0005
@@ -311,33 +324,19 @@ class TrailLibrary(
         internal fun blocks(squares: List<TileId>): List<List<TileId>> =
             squares.groupBy { (it.x / BLOCK_SQUARES) to (it.y / BLOCK_SQUARES) }.values.toList()
 
-        // Joins the ways into stretches: same-named ways meeting anywhere, and unnamed ways of one kind
-        // where exactly two of them end at a node nothing else passes through.
+        // Joins the ways into networks: ways sharing any node (meeting or crossing) belong together.
         internal fun group(ways: List<TrailWay>): List<List<TrailWay>> {
             val parent = IntArray(ways.size) { it }
             fun root(i: Int): Int {
                 var r = i
                 while (parent[r] != r) r = parent[r]
-                parent[i] = r
+                var j = i
+                while (parent[j] != r) j = parent[j].also { parent[j] = r }
                 return r
             }
-            fun join(a: Int, b: Int) {
-                parent[root(a)] = root(b)
-            }
-
-            val uses = HashMap<Long, Int>()
-            ways.forEach { way -> way.nodes.forEach { uses[it] = (uses[it] ?: 0) + 1 } }
-            val ends = HashMap<Long, MutableList<Int>>()
-            ways.forEachIndexed { i, way -> setOf(way.nodes.first(), way.nodes.last()).forEach { ends.getOrPut(it) { mutableListOf() } += i } }
-            for ((node, enders) in ends) {
-                if (enders.size != 2 || uses[node] != 2) continue
-                val (a, b) = enders
-                if (ways[a].name == null && ways[b].name == null && ways[a].kind == ways[b].kind) join(a, b)
-            }
-            val byName = HashMap<Pair<String, Long>, Int>()
+            val owner = HashMap<Long, Int>()
             ways.forEachIndexed { i, way ->
-                val name = way.name ?: return@forEachIndexed
-                way.nodes.forEach { node -> byName[name to node]?.let { join(i, it) } ?: byName.put(name to node, i) }
+                way.nodes.forEach { node -> owner[node]?.let { parent[root(i)] = root(it) } ?: owner.put(node, i) }
             }
             return ways.indices.groupBy(::root).values.map { group -> group.map { ways[it] } }
         }

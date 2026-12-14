@@ -35,8 +35,8 @@ struct DiscoverView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) { TrailFilterMenu(trails: trails) }
             }
-            .navigationDestination(for: TrailStretch.self) { stretch in
-                TrailDetailView(stretch: stretch, trails: trails)
+            .navigationDestination(for: TrailNetwork.self) { network in
+                TrailDetailView(network: network, trails: trails)
             }
         }
         .task {
@@ -96,12 +96,12 @@ struct DiscoverView: View {
             let unexplored = trails.unexplored
             Section(trails.position != nil ? "Unexplored near you" : trails.home != nil ? "Unexplored near home" : "Unexplored trails") {
                 if unexplored.isEmpty && trails.hasLoaded && !trails.isDownloading {
-                    Text(trails.snapshot.stretches.isEmpty ? "No trails here yet." : "You've explored every trail here.")
+                    Text(trails.snapshot.networks.isEmpty ? "No trails here yet." : "You've explored every trail here.")
                         .foregroundStyle(Theme.inkSecondary)
                         .listRowBackground(Theme.surface)
                 }
-                ForEach(unexplored.prefix(Self.listLimit), id: \.id) { stretch in
-                    NavigationLink(value: stretch) { TrailRow(stretch: stretch) }
+                ForEach(unexplored.prefix(Self.listLimit), id: \.id) { network in
+                    NavigationLink(value: network) { TrailRow(network: network) }
                         .listRowBackground(Theme.surface)
                 }
             }
@@ -162,23 +162,26 @@ private struct ScoreRow: View {
 }
 
 private struct TrailRow: View {
-    let stretch: TrailStretch
+    let network: TrailNetwork
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                Text(TrailFormat.title(stretch)).font(.headline)
+                Text(TrailFormat.title(network)).font(.headline)
                 Spacer()
-                if let away = stretch.distanceMeters?.doubleValue {
+                if let away = network.distanceMeters?.doubleValue {
                     Text(TrailFormat.away(meters: away)).font(.subheadline).foregroundStyle(Theme.inkSecondary)
                 }
             }
+            if let also = TrailFormat.alsoNamed(network) {
+                Text(also).font(.subheadline).foregroundStyle(Theme.inkSecondary)
+            }
             HStack {
-                Text(TrailFormat.details(stretch))
+                Text(TrailFormat.details(network))
                 // Below that it's usually just where the trail meets one you've walked.
-                if stretch.coveredShare >= 0.1 {
+                if network.coveredShare >= 0.1 {
                     Text("·")
-                    Text(String(localized: "\(TrailFormat.percent(stretch.coveredShare)) explored"))
+                    Text(String(localized: "\(TrailFormat.percent(network.coveredShare)) explored"))
                 }
             }
             .font(.subheadline)

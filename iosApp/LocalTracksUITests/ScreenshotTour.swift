@@ -108,11 +108,11 @@ final class ScreenshotTour: XCTestCase {
     func testDiscover() {
         let app = launch("-demoData")
         app.tabBars.buttons["Discover"].tap()
-        XCTAssert(app.staticTexts["Skjærsjøstien"].waitForExistence(timeout: 20))
+        XCTAssert(app.staticTexts["Sognsvann rundt"].waitForExistence(timeout: 20))
         sleep(3) // let the map draw
         snapshot("10b-discover")
-        app.staticTexts["Skjærsjøstien"].tap()
-        XCTAssert(app.navigationBars["Skjærsjøstien"].waitForExistence(timeout: 5))
+        app.staticTexts["Sognsvann rundt"].tap()
+        XCTAssert(app.navigationBars["Sognsvann rundt"].waitForExistence(timeout: 5))
         sleep(3)
         snapshot("10c-trail")
     }
