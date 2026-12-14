@@ -3,9 +3,9 @@ import SwiftUI
 import Shared
 
 enum Formatters {
-    static func distance(meters: Double, locale: Locale = .current) -> String {
+    static func distance(meters: Double, fractionDigits: Int = 2, locale: Locale = .current) -> String {
         Measurement(value: meters / 1000, unit: UnitLength.kilometers)
-            .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(2))).locale(locale))
+            .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(fractionDigits))).locale(locale))
     }
 
     static func elevation(meters: Double, locale: Locale = .current) -> String {

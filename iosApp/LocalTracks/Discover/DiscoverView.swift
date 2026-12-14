@@ -64,7 +64,11 @@ struct DiscoverView: View {
             if trails.isDownloading {
                 HStack(spacing: 12) {
                     ProgressView()
-                    Text("Getting trails from OpenStreetMap…").foregroundStyle(Theme.inkSecondary)
+                    if let progress = trails.progress {
+                        Text("Getting trails from OpenStreetMap… \(progress.done) of \(progress.total)").foregroundStyle(Theme.inkSecondary)
+                    } else {
+                        Text("Getting trails from OpenStreetMap…").foregroundStyle(Theme.inkSecondary)
+                    }
                 }
                 .listRowBackground(Theme.surface)
             }
@@ -77,19 +81,20 @@ struct DiscoverView: View {
             }
 
             Section("Explored") {
-                ForEach(trails.areas, id: \.id) { area in
-                    Button {
-                        focus = TrailMapView.FocusRequest(bounds: area.spec.bounds)
-                    } label: {
-                        AreaScoreRow(name: area.name, score: trails.snapshot.scores[area.id], hasTrails: trails.hasTrails(area))
-                    }
-                    .tint(Theme.ink)
-                    .listRowBackground(Theme.surface)
+                Button {
+                    focus = initialFocus
+                } label: {
+                    ScoreRow(
+                        title: trails.home == nil ? String(localized: "Trails in your map areas") : String(localized: "Within \(Formatters.distance(meters: TrailLibrary.companion.RADIUS_METERS, fractionDigits: 0)) of home"),
+                        score: trails.snapshot.score
+                    )
                 }
+                .tint(Theme.ink)
+                .listRowBackground(Theme.surface)
             }
 
             let unexplored = trails.unexplored
-            Section(trails.position == nil ? "Unexplored trails" : "Unexplored near you") {
+            Section(trails.position != nil ? "Unexplored near you" : trails.home != nil ? "Unexplored near home" : "Unexplored trails") {
                 if unexplored.isEmpty && trails.hasLoaded && !trails.isDownloading {
                     Text(trails.snapshot.stretches.isEmpty ? "No trails here yet." : "You've explored every trail here.")
                         .foregroundStyle(Theme.inkSecondary)
@@ -104,8 +109,17 @@ struct DiscoverView: View {
         .themedList()
     }
 
-    // The areas with trails, or all of them while none has any yet.
+    // Around home, or the map areas without one.
     private var initialFocus: TrailMapView.FocusRequest? {
+        if let home = trails.home {
+            let radius = TrailLibrary.companion.RADIUS_METERS
+            let latitude = radius / 111_195
+            let longitude = latitude / cos(home.latitude * .pi / 180)
+            return TrailMapView.FocusRequest(bounds: BoundingBox(
+                west: home.longitude - longitude, south: home.latitude - latitude,
+                east: home.longitude + longitude, north: home.latitude + latitude
+            ))
+        }
         let areas = trails.areas
         guard !areas.isEmpty else { return nil }
         let boxes = areas.map(\.spec.bounds)
@@ -120,16 +134,15 @@ struct DiscoverView: View {
     private static let listLimit = 100
 }
 
-private struct AreaScoreRow: View {
-    let name: String
+private struct ScoreRow: View {
+    let title: String
     let score: TrailScore?
-    let hasTrails: Bool
 
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
-                Text(name).font(.headline)
-                if let score, hasTrails {
+                Text(title).font(.headline)
+                if let score, score.totalMeters > 0 {
                     Text(String(localized: "\(Formatters.distance(meters: score.exploredMeters)) of \(Formatters.distance(meters: score.totalMeters))"))
                         .font(.subheadline)
                         .foregroundStyle(Theme.inkSecondary)
@@ -138,7 +151,7 @@ private struct AreaScoreRow: View {
                 }
             }
             Spacer()
-            if let score, hasTrails {
+            if let score, score.totalMeters > 0 {
                 Text(TrailFormat.percent(score.share))
                     .font(.numbers(28, relativeTo: .title2))
                     .foregroundStyle(Theme.forest)

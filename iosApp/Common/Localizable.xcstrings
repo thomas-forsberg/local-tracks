@@ -652,6 +652,16 @@
         }
       }
     },
+    "Getting trails from OpenStreetMap… %lld of %lld": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Henter stier fra OpenStreetMap … %1$lld av %2$lld"
+          }
+        }
+      }
+    },
     "Go to Maps": {
       "localizations": {
         "nb": {
@@ -1048,6 +1058,16 @@
         }
       }
     },
+    "Trails in your map areas": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stier i kartområdene dine"
+          }
+        }
+      }
+    },
     "Try again": {
       "localizations": {
         "nb": {
@@ -1064,6 +1084,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Type"
+          }
+        }
+      }
+    },
+    "Unexplored near home": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uutforsket nær hjemme"
           }
         }
       }
@@ -1185,6 +1215,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vind (kast)"
+          }
+        }
+      }
+    },
+    "Within %@ of home": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Innenfor %@ fra hjemme"
           }
         }
       }
