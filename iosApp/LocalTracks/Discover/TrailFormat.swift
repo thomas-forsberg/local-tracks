@@ -3,8 +3,17 @@ import Shared
 
 // How trails are described in the Discover tab.
 enum TrailFormat {
-    static func title(_ stretch: TrailStretch) -> String {
-        stretch.name ?? kind(stretch.kind)
+    // Named after its longest named trail.
+    static func title(_ network: TrailNetwork) -> String {
+        network.name ?? String(localized: "Unnamed trails")
+    }
+
+    // Its other named trails: "Also Blåløypa, Bergstien".
+    static func alsoNamed(_ network: TrailNetwork, limit: Int = 3) -> String? {
+        let others = Array(network.names.dropFirst().prefix(limit))
+        guard !others.isEmpty else { return nil }
+        let list = others.formatted(.list(type: .and))
+        return network.names.count - 1 > limit ? String(localized: "Also \(list) and more") : String(localized: "Also \(list)")
     }
 
     static func kind(_ kind: TrailKind) -> String {
@@ -49,11 +58,11 @@ enum TrailFormat {
     }
 
     // "1.2 km · S2 · Gravel".
-    static func details(_ stretch: TrailStretch, locale: Locale = .current) -> String {
+    static func details(_ network: TrailNetwork, locale: Locale = .current) -> String {
         [
-            Formatters.distance(meters: stretch.lengthMeters, locale: locale),
-            mtbGrade(stretch.mtbScale) ?? hikingGrade(stretch.sacScale),
-            surface(stretch.surface),
+            Formatters.distance(meters: network.lengthMeters, locale: locale),
+            mtbGrade(network.mtbScale) ?? hikingGrade(network.sacScale),
+            surface(network.surface),
         ].compactMap { $0 }.joined(separator: " · ")
     }
 
