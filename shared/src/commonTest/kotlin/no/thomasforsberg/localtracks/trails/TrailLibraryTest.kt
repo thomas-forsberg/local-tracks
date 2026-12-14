@@ -1,6 +1,9 @@
 package no.thomasforsberg.localtracks.trails
 
 import kotlinx.coroutines.test.runTest
+import no.thomasforsberg.localtracks.auto.AutoRecordStore
+import no.thomasforsberg.localtracks.auto.HomeLocation
+import no.thomasforsberg.localtracks.geo.distanceMeters
 import no.thomasforsberg.localtracks.maps.BoundingBox
 import no.thomasforsberg.localtracks.maps.DEFAULT_REGION_MAX_ZOOM
 import no.thomasforsberg.localtracks.maps.MapRegion
@@ -192,10 +195,34 @@ class TrailLibraryTest {
         library.download(region)
         library.matchNewActivities()
 
-        val score = library.score(region, TrailFilter())
+        val score = library.score(TrailFilter())
         assertEquals(0.5, score.share, 0.02)
         val lines = library.lines(TrailFilter())
         assertEquals(mapOf(1L to true, 2L to false), lines.associate { it.osmId to it.covered })
+    }
+
+    @Test
+    fun withAHomeOnlyTrailsWithin25KmAreFetchedNearestFirstAndShown() = runTest {
+        AutoRecordStore(database).setHome(HomeLocation(59.95, 10.70))
+        // ~50 km north-east of home.
+        val far = (0..4).map { GeoPoint(60.30 + it * 0.0009, 11.30) }
+        source.ways = listOf(osm(1, west), osm(2, far))
+        val region = area(BoundingBox(10.0, 59.6, 11.5, 60.4))
+
+        val requests = library.pendingRequests(listOf(region))
+        assertTrue(library.downloadNext(listOf(region)))
+        val first = source.requests.single()
+        assertTrue(59.95 in first.south..first.north && 10.70 in first.west..first.east, "home's block first")
+        library.download(region)
+        assertEquals(requests, source.requests.size)
+        assertFalse(library.downloadNext(listOf(region)))
+        source.requests.forEach { box ->
+            val corner = GeoPoint(59.95.coerceIn(box.south, box.north), 10.70.coerceIn(box.west, box.east))
+            assertTrue(distanceMeters(59.95, 10.70, corner.latitude, corner.longitude) <= TrailLibrary.RADIUS_METERS)
+        }
+
+        assertEquals(listOf(1L), library.stretches(TrailFilter(), near = null).map { it.id })
+        assertTrue(library.stretches(TrailFilter(), near = null).single().distanceMeters!! < 10, "from home without a position")
     }
 
     @Test

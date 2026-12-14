@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import no.thomasforsberg.localtracks.auto.AutoRecordStore
 import no.thomasforsberg.localtracks.db.LocalTracksDatabase
 import no.thomasforsberg.localtracks.db.Trail_way
 import no.thomasforsberg.localtracks.geo.distanceMeters
@@ -73,29 +74,40 @@ class TrailLibrary(
 
     val attribution: String get() = source.attribution
 
-    // Whether any of the area's squares has no trails yet, or trails older than a month.
-    fun needsDownload(region: MapRegion): Boolean = staleSquares(region, REFRESH_AFTER).isNotEmpty()
+    // Auto-record's home. Trails are downloaded and shown only within RADIUS_METERS of it; without a
+    // home, everywhere in the map areas.
+    val home: GeoPoint?
+        get() = AutoRecordStore(database).settings().home?.let { GeoPoint(it.latitude, it.longitude) }
 
-    // Whether every square of the area has trails, however old.
-    fun hasTrails(region: MapRegion): Boolean = region.kind == MapRegionKind.AREA && staleSquares(region, Duration.INFINITE).isEmpty()
+    // Whether any of the area's squares (near home) has no trails yet, or trails older than a month.
+    fun needsDownload(region: MapRegion): Boolean = staleSquares(listOf(region), REFRESH_AFTER).isNotEmpty()
 
-    // Fetches the trails of every square that needs it, a block of squares per request. Throws when a
-    // request fails; blocks saved until then are kept. @Throws makes failures Swift errors.
+    // Whether every square of the area (near home) has trails, however old.
+    fun hasTrails(region: MapRegion): Boolean = region.kind == MapRegionKind.AREA && staleSquares(listOf(region), Duration.INFINITE).isEmpty()
+
+    // How many requests are still to make for these map areas.
+    fun pendingRequests(regions: List<MapRegion>): Int = pendingBlocks(regions).size
+
+    // Fetches the trails of the block of squares nearest home that needs it. Returns false when none
+    // does. Throws when the request fails; @Throws makes that a Swift error.
     @Throws(Exception::class)
-    suspend fun download(region: MapRegion) {
-        val stale = staleSquares(region, REFRESH_AFTER).toSet()
-        if (stale.isEmpty()) return
-        for (block in blocks(region.squares())) {
-            if (block.none { it in stale }) continue
-            val bounds = TileArea(REGION_GRID_ZOOM, block.minOf { it.x }, block.minOf { it.y }, block.maxOf { it.x }, block.maxOf { it.y }).bounds
-            val ways = source.ways(bounds)
-            lock.withLock { withContext(workContext) { save(block, ways) } }
-        }
+    suspend fun downloadNext(regions: List<MapRegion>): Boolean {
+        val block = pendingBlocks(regions).firstOrNull() ?: return false
+        val bounds = TileArea(REGION_GRID_ZOOM, block.minOf { it.x }, block.minOf { it.y }, block.maxOf { it.x }, block.maxOf { it.y }).bounds
+        val ways = source.ways(bounds)
+        lock.withLock { withContext(workContext) { save(block, ways) } }
+        return true
     }
 
-    // Forgets trails in squares no downloaded map area covers any more.
+    // Every request one after the other.
+    @Throws(Exception::class)
+    suspend fun download(region: MapRegion) {
+        while (downloadNext(listOf(region))) Unit
+    }
+
+    // Forgets trails in squares no downloaded map area covers any more (or that are too far from home).
     fun removeSquaresOutside(regions: List<MapRegion>) {
-        val kept = regions.flatMap { it.squares() }.toSet()
+        val kept = wantedSquares(regions).toSet()
         database.transaction {
             queries.squares().executeAsList().filter { TileId(REGION_GRID_ZOOM, it.x.toInt(), it.y.toInt()) !in kept }.forEach {
                 queries.forgetSquareWays(it.x, it.y)
@@ -158,15 +170,17 @@ class TrailLibrary(
         waysIn(stretch.bounds).filter { it.osmId in ids }.flatMap { it.lines() }
     }
 
-    // Trails of at least MIN_STRETCH_METERS, nearest first when a position is given, otherwise longest first.
+    // Trails of at least MIN_STRETCH_METERS, nearest first: to the position given, otherwise to home.
+    // Without either, longest first.
     suspend fun stretches(filter: TrailFilter, near: GeoPoint?): List<TrailStretch> = withContext(workContext) {
-        val stretches = group(allWays(filter)).map { it.toStretch(near) }.filter { it.lengthMeters >= MIN_STRETCH_METERS }
-        if (near == null) stretches.sortedByDescending { it.lengthMeters } else stretches.sortedBy { it.distanceMeters }
+        val from = near ?: home
+        val stretches = group(allWays(filter)).map { it.toStretch(from) }.filter { it.lengthMeters >= MIN_STRETCH_METERS }
+        if (from == null) stretches.sortedByDescending { it.lengthMeters } else stretches.sortedBy { it.distanceMeters }
     }
 
-    // How much of the trails in a map area the activities have covered.
-    suspend fun score(region: MapRegion, filter: TrailFilter): TrailScore = withContext(workContext) {
-        val ways = waysIn(region.spec.bounds).filter(filter::accepts)
+    // How much of the trails shown (near home) the activities have covered.
+    suspend fun score(filter: TrailFilter): TrailScore = withContext(workContext) {
+        val ways = allWays(filter)
         TrailScore(ways.sumOf { it.lengthMeters }, ways.sumOf { it.coveredMeters })
     }
 
@@ -208,11 +222,23 @@ class TrailLibrary(
         )
     }
 
-    private fun staleSquares(region: MapRegion, maxAge: Duration): List<TileId> {
-        if (region.kind != MapRegionKind.AREA) return emptyList()
+    private fun staleSquares(regions: List<MapRegion>, maxAge: Duration): List<TileId> {
         val fetched = queries.squares().executeAsList().associate { TileId(REGION_GRID_ZOOM, it.x.toInt(), it.y.toInt()) to it.fetched_at }
         val now = clock.now()
-        return region.squares().filter { square -> fetched[square]?.let { now - it > maxAge } ?: true }
+        return wantedSquares(regions).filter { square -> fetched[square]?.let { now - it > maxAge } ?: true }
+    }
+
+    // The areas' squares within RADIUS_METERS of home (all of them without a home).
+    private fun wantedSquares(regions: List<MapRegion>): List<TileId> {
+        val home = home
+        return regions.flatMap { it.squares() }.distinct().filter { home == null || it.distanceFrom(home) <= RADIUS_METERS }
+    }
+
+    // Requests by block, nearest home first.
+    private fun pendingBlocks(regions: List<MapRegion>): List<List<TileId>> {
+        val home = home
+        val blocks = blocks(staleSquares(regions, REFRESH_AFTER))
+        return if (home == null) blocks else blocks.sortedBy { block -> block.minOf { it.distanceFrom(home) } }
     }
 
     private fun MapRegion.squares(): List<TileId> =
@@ -226,8 +252,11 @@ class TrailLibrary(
     private fun waysIn(box: BoundingBox): List<TrailWay> =
         queries.waysIn(south = box.south, north = box.north, west = box.west, east = box.east).executeAsList().map { it.toTrailWay() }
 
-    private fun allWays(filter: TrailFilter): List<TrailWay> =
-        queries.allWays().executeAsList().map { it.toTrailWay() }.filter(filter::accepts)
+    private fun allWays(filter: TrailFilter): List<TrailWay> {
+        val home = home
+        return queries.allWays().executeAsList().map { it.toTrailWay() }
+            .filter { filter.accepts(it) && (home == null || it.bounds.distanceFrom(home) <= RADIUS_METERS) }
+    }
 
     private fun TrailWay.lines(): List<TrailLine> =
         TrailCoverage.runs(points, covered).map { (isCovered, line) -> TrailLine(osmId, kind, isCovered, line) }
@@ -259,6 +288,9 @@ class TrailLibrary(
     companion object {
         val REFRESH_AFTER = 30.days
 
+        // How far from home trails are downloaded and shown.
+        const val RADIUS_METERS = 25_000.0
+
         // Squares per side of one request: 3 × 3 squares is about 30 × 30 km in southern Norway.
         const val BLOCK_SQUARES = 3
 
@@ -272,6 +304,9 @@ class TrailLibrary(
             floor(WebMercator.tileX(point.longitude, REGION_GRID_ZOOM)).toInt(),
             floor(WebMercator.tileY(point.latitude, REGION_GRID_ZOOM)).toInt(),
         )
+
+        private fun TileId.distanceFrom(point: GeoPoint): Double =
+            TileArea(zoom, x, y, x, y).bounds.distanceFrom(point)
 
         internal fun blocks(squares: List<TileId>): List<List<TileId>> =
             squares.groupBy { (it.x / BLOCK_SQUARES) to (it.y / BLOCK_SQUARES) }.values.toList()
@@ -308,6 +343,10 @@ class TrailLibrary(
         }
     }
 }
+
+// From the point to the nearest part of the box; 0 inside it.
+internal fun BoundingBox.distanceFrom(point: GeoPoint): Double =
+    distanceMeters(point.latitude, point.longitude, point.latitude.coerceIn(south, north), point.longitude.coerceIn(west, east))
 
 internal fun BoundingBox.overlaps(other: BoundingBox) =
     east >= other.west && west <= other.east && north >= other.south && south <= other.north

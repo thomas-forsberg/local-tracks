@@ -24,16 +24,17 @@ import no.thomasforsberg.localtracks.routes.GeoPoint
 
 class TrailDownloadException(message: String) : Exception(message)
 
-// Identifies the app (not the user), as the Overpass servers ask. Queries over a big area can take a while.
+// Identifies the app (not the user), as the Overpass servers ask. A busy server gets two more tries;
+// after that the user sees it failed and can try again, rather than waiting minutes.
 fun trailHttpClient(engine: HttpClientEngine, retryBaseDelayMillis: Long = 5_000): HttpClient = HttpClient(engine) {
     expectSuccess = false
     install(HttpTimeout) {
-        requestTimeoutMillis = 180_000
+        requestTimeoutMillis = 60_000
     }
     install(HttpRequestRetry) {
-        // 429 and 504: the server is busy; it asks clients to wait and try again.
-        retryIf(maxRetries = 3) { _, response -> response.status.value in setOf(429, 502, 503, 504) }
-        retryOnException(maxRetries = 3, retryOnTimeout = true)
+        // 429 and 502–504: the server is busy; it asks clients to wait and try again.
+        retryIf(maxRetries = 2) { _, response -> response.status.value in setOf(429, 502, 503, 504) }
+        retryOnException(maxRetries = 2, retryOnTimeout = true)
         exponentialDelay(baseDelayMs = retryBaseDelayMillis)
     }
     defaultRequest {
@@ -62,7 +63,7 @@ class OverpassTrails(
             val box = with(bounds) { "$south,$west,$north,$east" }
             val open = """["access"!~"^(private|no)$"]"""
             return """
-                [out:json][timeout:150];
+                [out:json][timeout:50];
                 (
                   way["highway"~"^(path|track|bridleway)$"]$open($box);
                   way["highway"="footway"]["footway"!~"^(sidewalk|crossing)$"]$open($box);

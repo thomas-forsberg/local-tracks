@@ -13,8 +13,8 @@ struct DrawnTrailLine: Sendable {
 struct TrailSnapshot: @unchecked Sendable {
     var lines: [DrawnTrailLine] = []
     var stretches: [TrailStretch] = []
-    // By map area id.
-    var scores: [Int64: TrailScore] = [:]
+    // Of everything shown.
+    var score: TrailScore?
 }
 
 // The trails on the Discover tab: downloads them for the map areas, matches activities against them, and
@@ -43,6 +43,8 @@ final class TrailController {
     private(set) var version = 0
     private(set) var hasLoaded = false
     private(set) var isDownloading = false
+    // Requests done and to do while downloading.
+    private(set) var progress: (done: Int, total: Int)?
     private(set) var failure: String?
     // Used only on the phone, to sort the list.
     private(set) var position: CLLocationCoordinate2D?
@@ -71,6 +73,9 @@ final class TrailController {
 
     var unexplored: [TrailStretch] { snapshot.stretches.filter { !$0.isExplored } }
 
+    // Auto-record's home: trails are fetched and shown within TrailLibrary.RADIUS_METERS of it.
+    var home: GeoPoint? { library.home }
+
     func hasTrails(_ region: MapRegion) -> Bool { library.hasTrails(region: region) }
 
     // Downloads trails for areas that have none (or only old ones), forgets those of deleted areas, then
@@ -79,14 +84,20 @@ final class TrailController {
         guard syncTask == nil else { return }
         let needed = maps.areas.contains { library.needsDownload(region: $0) }
         isDownloading = needed
+        progress = nil
         if needed { failure = nil }
         syncTask = Task {
             do {
-                try await work.sync()
+                // Each block's trails show as soon as they arrive, nearest home first.
+                try await work.sync { done, total in
+                    await MainActor.run { self.progress = (done, total) }
+                    await self.reload()
+                }
             } catch {
                 failure = String(localized: "Couldn't get trails from OpenStreetMap. Check the connection and try again.")
             }
             isDownloading = false
+            progress = nil
             await reload()
             syncTask = nil
         }
@@ -165,13 +176,23 @@ private final class TrailWork: @unchecked Sendable {
         self.regions = regions
     }
 
-    func sync() async throws {
+    // Activities are matched with what arrived even when a request fails.
+    func sync(progress: @escaping @Sendable (Int, Int) async -> Void) async throws {
         let all = regions.allRegions()
         library.removeSquaresOutside(regions: all)
-        for region in all where library.needsDownload(region: region) {
-            try await library.download(region: region)
+        let total = Int(library.pendingRequests(regions: all))
+        var done = 0
+        var failure: Error?
+        do {
+            while try await library.downloadNext(regions: all).boolValue {
+                done += 1
+                await progress(done, max(total, done))
+            }
+        } catch {
+            failure = error
         }
-        _ = try await library.matchNewActivities()
+        _ = try? await library.matchNewActivities()
+        if let failure { throw failure }
     }
 
     func match() async {
@@ -187,10 +208,7 @@ private final class TrailWork: @unchecked Sendable {
         let lines = (try? await library.lines(filter: filter)) ?? []
         let point = near.map { GeoPoint(latitude: $0.latitude, longitude: $0.longitude) }
         let stretches = (try? await library.stretches(filter: filter, near: point)) ?? []
-        var scores: [Int64: TrailScore] = [:]
-        for region in regions.allRegions() where region.kind == .area {
-            scores[region.id] = try? await library.score(region: region, filter: filter)
-        }
+        let score = try? await library.score(filter: filter)
         return TrailSnapshot(
             lines: lines.map { line in
                 DrawnTrailLine(
@@ -200,7 +218,7 @@ private final class TrailWork: @unchecked Sendable {
                 )
             },
             stretches: stretches,
-            scores: scores
+            score: score
         )
     }
 }
