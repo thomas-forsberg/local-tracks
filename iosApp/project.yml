@@ -56,6 +56,10 @@ targets:
         UIBackgroundModes: [location]
         # The lock-screen card while recording.
         NSSupportsLiveActivities: true
+        # sporlos://record opens the Record tab, from the lock-screen card.
+        CFBundleURLTypes:
+          - CFBundleURLName: no.thomasforsberg.localtracks
+            CFBundleURLSchemes: [sporlos]
         UIAppFonts: [BarlowCondensed-Medium.ttf, BarlowCondensed-SemiBold.ttf, BarlowCondensed-Bold.ttf]
         NSLocationWhenInUseUsageDescription: >-
           Sporløs records your route while you record an activity.

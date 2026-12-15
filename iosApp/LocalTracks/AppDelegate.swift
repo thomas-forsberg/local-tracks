@@ -1,4 +1,5 @@
 import UIKit
+import UserNotifications
 
 // Owns the environment so it exists before the first scene, which matters when iOS relaunches
 // the app in the background: there may be no scene at all, but recording must continue.
@@ -25,6 +26,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             }
             environment.autoRecord.resume()
         }
+        // Set before launch finishes, to get the tap on a notification that launched the app.
+        UNUserNotificationCenter.current().delegate = self
         return true
     }
 
@@ -33,5 +36,21 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     // background launch reasons (no background fetch, push or background tasks).
     static func isBackgroundRelaunch(hasLocationLaunchKey: Bool, applicationState: UIApplication.State) -> Bool {
         hasLocationLaunchKey || applicationState == .background
+    }
+}
+
+extension AppDelegate: UNUserNotificationCenterDelegate {
+    // A tap on the "recording started" notification opens the Record tab.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let link = (response.notification.request.content.userInfo["link"] as? String).flatMap(URL.init(string:))
+        completionHandler()
+        guard let link else { return }
+        Task { @MainActor in
+            if case .success(let environment) = environment { environment.navigation.open(link) }
+        }
     }
 }

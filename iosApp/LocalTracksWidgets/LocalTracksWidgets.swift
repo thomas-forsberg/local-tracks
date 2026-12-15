@@ -16,6 +16,7 @@ struct RecordingLiveActivity: Widget {
             LockScreenCard(attributes: context.attributes, state: context.state)
                 .padding()
                 .activityBackgroundTint(Theme.surface)
+                .widgetURL(AppLink.record)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
@@ -44,6 +45,7 @@ struct RecordingLiveActivity: Widget {
             } minimal: {
                 Image(systemName: context.attributes.sportSymbol)
             }
+            .widgetURL(AppLink.record)
         }
     }
 }

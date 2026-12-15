@@ -71,10 +71,15 @@ protocol AutoRecordNotifier {
 
 @MainActor
 final class LocalNotifier: AutoRecordNotifier {
+    // On unless turned off in Settings.
+    static let startKey = "autoRecord.notifyOnStart"
+
     func recordingStarted(_ sport: Sport) {
+        guard UserDefaults.standard.object(forKey: Self.startKey) as? Bool ?? true else { return }
         let content = UNMutableNotificationContent()
         content.title = String(localized: "\(sport.title) recording started")
         content.body = String(localized: "Sporløs started recording automatically when you left home. It stops when you're back.")
+        content.userInfo = ["link": AppLink.record.absoluteString]
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "auto-record-started", content: content, trigger: nil))
     }
 }
