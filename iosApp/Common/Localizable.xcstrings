@@ -834,6 +834,16 @@
         }
       }
     },
+    "Notify when recording starts": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Varsle når opptaket starter"
+          }
+        }
+      }
+    },
     "NW": {
       "comment": "Compass direction: northwest",
       "localizations": {

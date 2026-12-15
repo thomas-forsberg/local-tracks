@@ -8,6 +8,7 @@ struct SettingsView: View {
     @State private var isEnabling = false
     @AppStorage(BodyWeight.key) private var weightKilograms = 0.0
     @AppStorage(WeatherController.enabledKey) private var weatherEnabled = false
+    @AppStorage(LocalNotifier.startKey) private var notifyOnStart = true
 
     var body: some View {
         NavigationStack {
@@ -28,6 +29,8 @@ struct SettingsView: View {
                         }
                     ))
                     .disabled(autoRecord.settings.home == nil || isEnabling)
+
+                    Toggle("Notify when recording starts", isOn: $notifyOnStart)
 
                     NavigationLink {
                         HomePickerView(autoRecord: autoRecord)

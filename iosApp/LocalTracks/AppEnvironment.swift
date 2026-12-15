@@ -17,6 +17,7 @@ final class AppEnvironment {
     let liveActivity: LiveActivityController
     let weather: WeatherController
     let trails: TrailController
+    let navigation = AppNavigation()
 
     init(
         databaseDirectory: URL,
