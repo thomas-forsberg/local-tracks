@@ -30,7 +30,7 @@ final class AppEnvironment {
         regionDownloader: ((MapRegionRepository, URL) -> RegionDownloading)? = nil,
         autoRecordSensors: AutoRecordSensors? = nil,
         weatherSource: WeatherSource = MetWeather_iosKt.createIosWeatherSource(),
-        trailSource: TrailSource = OverpassTrails_iosKt.createIosTrailSource()
+        trailSource: TrailSource = TrailFiles_iosKt.createIosTrailSource()
     ) {
         let database = Database_iosKt.createIosDatabase(
             directoryPath: databaseDirectory.path(percentEncoded: false),

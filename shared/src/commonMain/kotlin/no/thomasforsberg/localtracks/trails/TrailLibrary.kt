@@ -100,8 +100,7 @@ class TrailLibrary(
     @Throws(Exception::class)
     suspend fun downloadNext(regions: List<MapRegion>): Boolean {
         val block = pendingBlocks(regions).firstOrNull() ?: return false
-        val bounds = TileArea(REGION_GRID_ZOOM, block.minOf { it.x }, block.minOf { it.y }, block.maxOf { it.x }, block.maxOf { it.y }).bounds
-        val ways = source.ways(bounds)
+        val ways = source.ways(block)
         lock.withLock { withContext(workContext) { save(block, ways) } }
         return true
     }

@@ -1,6 +1,7 @@
 package no.thomasforsberg.localtracks.trails
 
 import no.thomasforsberg.localtracks.maps.BoundingBox
+import no.thomasforsberg.localtracks.maps.TileId
 import no.thomasforsberg.localtracks.routes.GeoPoint
 
 // The OSM highway types that count as trails. Sidewalks and crossings are left out when downloading.
@@ -24,8 +25,8 @@ data class OsmWay(
 interface TrailSource {
     val attribution: String
 
-    // Every trail with at least a point in the box, whole (also the parts outside it).
-    suspend fun ways(bounds: BoundingBox): List<OsmWay>
+    // Every trail passing through these squares of the map grid, whole (also the parts outside them).
+    suspend fun ways(squares: List<TileId>): List<OsmWay>
 }
 
 enum class TrailUse {
@@ -98,5 +99,5 @@ class PieceSet(val count: Int, val bytes: ByteArray = ByteArray((count + 7) / 8)
 class FixedTrailSource(private val ways: List<OsmWay>) : TrailSource {
     override val attribution = "© OpenStreetMap contributors"
 
-    override suspend fun ways(bounds: BoundingBox): List<OsmWay> = ways
+    override suspend fun ways(squares: List<TileId>): List<OsmWay> = ways
 }

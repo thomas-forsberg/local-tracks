@@ -23,7 +23,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew :shared:jvmTest :shared:verifySqlDelightMigration
+      - run: ./gradlew :shared:jvmTest :shared:verifySqlDelightMigration :trailpack:test
 
   ios:
     name: iOS (Kotlin + Swift tests on simulator)

@@ -15,3 +15,7 @@ dependencyResolutionManagement {
 }
 
 include(":shared")
+
+// Builds the trail files the app downloads (tools/trailpack/build-trails.sh).
+include(":trailpack")
+project(":trailpack").projectDir = file("tools/trailpack")

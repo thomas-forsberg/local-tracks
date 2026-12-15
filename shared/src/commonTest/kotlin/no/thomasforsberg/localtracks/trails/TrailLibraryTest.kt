@@ -5,6 +5,8 @@ import no.thomasforsberg.localtracks.auto.AutoRecordStore
 import no.thomasforsberg.localtracks.auto.HomeLocation
 import no.thomasforsberg.localtracks.geo.distanceMeters
 import no.thomasforsberg.localtracks.maps.BoundingBox
+import no.thomasforsberg.localtracks.maps.TileId
+import no.thomasforsberg.localtracks.maps.TileArea
 import no.thomasforsberg.localtracks.maps.DEFAULT_REGION_MAX_ZOOM
 import no.thomasforsberg.localtracks.maps.MapRegion
 import no.thomasforsberg.localtracks.maps.MapRegionKind
@@ -259,9 +261,9 @@ class TrailLibraryTest {
         var ways = emptyList<OsmWay>()
         val requests = mutableListOf<BoundingBox>()
 
-        override suspend fun ways(bounds: BoundingBox): List<OsmWay> {
-            requests += bounds
-            return ways.filter { way -> way.points.any { it.latitude in bounds.south..bounds.north && it.longitude in bounds.west..bounds.east } }
+        override suspend fun ways(squares: List<TileId>): List<OsmWay> {
+            requests += TileArea(squares.first().zoom, squares.minOf { it.x }, squares.minOf { it.y }, squares.maxOf { it.x }, squares.maxOf { it.y }).bounds
+            return ways.filter { way -> TrailPack.squaresOf(way.points).any { it in squares } }
         }
     }
 }
