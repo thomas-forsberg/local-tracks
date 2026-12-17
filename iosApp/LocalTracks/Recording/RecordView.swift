@@ -4,6 +4,7 @@ import SwiftUI
 struct RecordView: View {
     let controller: RecordingController
     let autoRecord: AutoRecordController
+    let backup: ICloudBackup
     var onShowActivities: () -> Void = {}
     @State private var showsSettings = false
     @State private var chosenSport: Sport = .cycling
@@ -62,7 +63,7 @@ struct RecordView: View {
                 .ignoresSafeArea()
             }
             .navigationTitle("Record")
-            .sheet(isPresented: $showsSettings) { SettingsView(autoRecord: autoRecord) }
+            .sheet(isPresented: $showsSettings) { SettingsView(autoRecord: autoRecord, backup: backup) }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     if isInProgress {

@@ -4,7 +4,7 @@ import Foundation
 enum DatabaseDirectory {
     // File protection completeUntilFirstUserAuthentication: encrypted until the first unlock after boot,
     // then writable while locked, which recording needs. Files created in the folder inherit it.
-    // Excluded from iCloud backup by default; a setting to include it comes later.
+    // Excluded from iCloud backup unless asked otherwise (ICloudBackup).
     static func prepare(
         in baseDirectory: URL,
         named name: String = "Database",

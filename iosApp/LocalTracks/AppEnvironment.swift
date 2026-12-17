@@ -18,6 +18,7 @@ final class AppEnvironment {
     let weather: WeatherController
     let trails: TrailController
     let navigation = AppNavigation()
+    let backup: ICloudBackup
 
     init(
         databaseDirectory: URL,
@@ -38,6 +39,7 @@ final class AppEnvironment {
             fileName: "local-tracks.db"
         )
         repository = ActivityRepository(database: database)
+        backup = ICloudBackup(directory: databaseDirectory)
         recorder = ActivityRecorder(repository: repository, stateStore: stateStore)
         recording = RecordingController(
             recorder: recorder,
@@ -99,7 +101,10 @@ final class AppEnvironment {
         }
         #endif
         return AppEnvironment(
-            databaseDirectory: try DatabaseDirectory.prepare(in: DatabaseDirectory.applicationSupport()),
+            databaseDirectory: try DatabaseDirectory.prepare(
+                in: DatabaseDirectory.applicationSupport(),
+                excludedFromBackup: !ICloudBackup.isIncluded()
+            ),
             stateStore: UserDefaultsRecordingStateStore(),
             mapsDirectory: try DatabaseDirectory.prepare(in: DatabaseDirectory.library(), named: "Maps")
         )

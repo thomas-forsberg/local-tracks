@@ -7,7 +7,7 @@ struct RootView: View {
         @Bindable var navigation = environment.navigation
         TabView(selection: $navigation.tab) {
             Tab("Record", systemImage: "record.circle", value: .record) {
-                RecordView(controller: environment.recording, autoRecord: environment.autoRecord, onShowActivities: { navigation.tab = .activities })
+                RecordView(controller: environment.recording, autoRecord: environment.autoRecord, backup: environment.backup, onShowActivities: { navigation.tab = .activities })
             }
             Tab("Activities", systemImage: "list.bullet", value: .activities) {
                 ActivitiesView(viewModel: environment.activities)

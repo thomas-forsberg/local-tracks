@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SettingsView: View {
     let autoRecord: AutoRecordController
+    let backup: ICloudBackup
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var isEnabling = false
@@ -81,6 +82,16 @@ struct SettingsView: View {
                     Text("Weather")
                 } footer: {
                     Text("Temperature and wind at the start and end of each activity, from MET Norway. They see your position rounded to about 1 km, never from inside your home circle, and your internet address. Weather data: MET Norway, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).")
+                }
+                Section {
+                    Toggle("Include in iCloud backup", isOn: Binding(get: { backup.isIncluded }, set: { backup.set($0) }))
+                    if let failure = backup.failure {
+                        Text(failure).font(.footnote).foregroundStyle(.orange)
+                    }
+                } header: {
+                    Text("Backup")
+                } footer: {
+                    Text("Your activities, home and settings go into this iPhone's iCloud backup, so they come back when you restore it or move to a new phone. Downloaded maps aren't included. iCloud backups are encrypted, but Apple holds the keys unless Advanced Data Protection is on.")
                 }
                 Section {
                     // iOS keeps a language per app; the app follows the phone's language until it's changed there.
