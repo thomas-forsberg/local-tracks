@@ -331,6 +331,16 @@
         }
       }
     },
+    "Backup": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sikkerhetskopi"
+          }
+        }
+      }
+    },
     "Best time": {
       "localizations": {
         "nb": {
@@ -728,6 +738,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vanskeligste MTB-grad"
+          }
+        }
+      }
+    },
+    "Include in iCloud backup": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta med i iCloud-sikkerhetskopien"
           }
         }
       }
@@ -2295,6 +2315,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Du har utforsket alle stiene her."
+          }
+        }
+      }
+    },
+    "Your activities, home and settings go into this iPhone's iCloud backup, so they come back when you restore it or move to a new phone. Downloaded maps aren't included. iCloud backups are encrypted, but Apple holds the keys unless Advanced Data Protection is on.": {
+      "localizations": {
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktivitetene, hjemmet og innstillingene dine kommer med i iCloud-sikkerhetskopien av denne iPhonen, slik at de er tilbake når du gjenoppretter den eller bytter telefon. Nedlastede kart er ikke med. iCloud-sikkerhetskopier er kryptert, men Apple har nøklene hvis ikke Avansert databeskyttelse er slått på."
           }
         }
       }
