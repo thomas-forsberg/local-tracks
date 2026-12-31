@@ -44,6 +44,9 @@ fun analyze(points: List<RecordedPoint>, sport: Sport, maxSamples: Int): Activit
 }
 
 internal fun samplesAlong(points: List<RecordedPoint>, sport: Sport): List<Sample> {
+    // Only tracks without any GPS speeds (some GPX files) get speeds computed from the positions: where the
+    // GPS leaves out just some, the positions are too poor or too close in time to compute one from.
+    val hasGpsSpeed = points.any { it.point.speedMetersPerSecond != null }
     val elevations = points.groupBy { it.segmentIndex }.values.flatMap(::absoluteElevations)
     var measurement = TrackMeasurement.EMPTY
     var segment: Int? = null
@@ -52,7 +55,7 @@ internal fun samplesAlong(points: List<RecordedPoint>, sport: Sport): List<Sampl
         segment = recorded.segmentIndex
         val previousPoint = measurement.lastPoint
         measurement = measurement.adding(recorded.point, sport)
-        val speed = recorded.point.speedMetersPerSecond ?: previousPoint?.let { speedBetween(it, recorded.point) }
+        val speed = if (hasGpsSpeed) recorded.point.speedMetersPerSecond else previousPoint?.let { speedBetween(it, recorded.point) }
         Sample(measurement.distanceMeters, measurement.movingTimeSeconds, elevations[index], speed.takeIf { measurement.isMoving })
     }
     return raw.withSmoothedSpeed(window = 5)

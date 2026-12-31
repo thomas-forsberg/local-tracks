@@ -135,19 +135,17 @@ class RecordingSessionTest {
     }
 
     @Test
-    fun currentSpeedPrefersReportedSpeedAndFallsBackToComputed() {
+    fun currentSpeedIsTheGpsSpeedOnly() {
         session.start(Sport.RUNNING)
         session.onLocation(fix(0))
-        assertNull(progress().currentSpeedMetersPerSecond)
-
         session.onLocation(fix(1))
-        assertEquals(11.12, assertNotNull(progress().currentSpeedMetersPerSecond), absoluteTolerance = 0.01)
+        assertNull(progress().currentSpeedMetersPerSecond)
 
         session.onLocation(fix(2, speed = 3.5))
         assertEquals(3.5, progress().currentSpeedMetersPerSecond)
 
         session.onLocation(fix(3, speed = -1.0))
-        assertEquals(11.12, assertNotNull(progress().currentSpeedMetersPerSecond), absoluteTolerance = 0.01)
+        assertNull(progress().currentSpeedMetersPerSecond)
     }
 
     @Test

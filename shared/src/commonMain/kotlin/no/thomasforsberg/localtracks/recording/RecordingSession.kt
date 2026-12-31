@@ -12,8 +12,6 @@ import no.thomasforsberg.localtracks.track.TrackPoint
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.DurationUnit
-import no.thomasforsberg.localtracks.geo.distanceMeters as distanceBetween
 
 const val DEFAULT_MAX_HORIZONTAL_ACCURACY_METERS = 20.0
 
@@ -145,15 +143,8 @@ class RecordingSession(
         pointCount = pointCount + 1,
         elevationGain = point.barometer?.let { elevationGain.adding(it.relativeAltitudeMeters) } ?: elevationGain,
         lastPoint = point,
-        currentSpeedMetersPerSecond = point.speedMetersPerSecond ?: lastPoint?.let { speedBetween(it, point) },
+        currentSpeedMetersPerSecond = point.speedMetersPerSecond,
     )
-
-    private fun speedBetween(from: TrackPoint, to: TrackPoint): Double? {
-        val fromTime = from.time ?: return null
-        val toTime = to.time ?: return null
-        val seconds = (toTime - fromTime).toDouble(DurationUnit.SECONDS)
-        return if (seconds > 0) distanceBetween(from, to) / seconds else null
-    }
 
     private inline fun transition(next: (RecordingState) -> RecordingState?): Boolean {
         var changed = false

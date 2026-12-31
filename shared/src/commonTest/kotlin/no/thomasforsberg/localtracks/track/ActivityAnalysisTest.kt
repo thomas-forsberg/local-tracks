@@ -8,6 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -88,6 +89,30 @@ class ActivityAnalysisTest {
         }
 
         assertTrue(assertNotNull(analyze(points, Sport.CYCLING, maxSamples = 500).maxSpeedMetersPerSecond) < 15)
+    }
+
+    @Test
+    fun pointsWithoutGpsSpeedDontCountTowardsMaxSpeed() {
+        // As GPS starts up: two points metres apart, 2 ms apart in time, neither with a speed.
+        val points = walk(seconds = 20, speed = 3.0).mapIndexed { index, recorded ->
+            when (index) {
+                0 -> recorded.copy(point = recorded.point.copy(speedMetersPerSecond = null))
+                1 -> recorded.copy(point = recorded.point.copy(speedMetersPerSecond = null, time = start + 2.milliseconds))
+                else -> recorded
+            }
+        }
+
+        val analysis = analyze(points, Sport.RUNNING, maxSamples = 500)
+
+        assertEquals(3.0, assertNotNull(analysis.maxSpeedMetersPerSecond), absoluteTolerance = 0.01)
+        assertNull(analysis.profile[1].speedMetersPerSecond)
+    }
+
+    @Test
+    fun tracksWithoutAnyGpsSpeedGetItFromThePositions() {
+        val points = walk(seconds = 20, speed = 3.0).map { it.copy(point = it.point.copy(speedMetersPerSecond = null)) }
+
+        assertEquals(3.0, assertNotNull(analyze(points, Sport.RUNNING, maxSamples = 500).maxSpeedMetersPerSecond), absoluteTolerance = 0.01)
     }
 
     @Test
